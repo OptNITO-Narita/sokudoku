@@ -306,11 +306,11 @@ body[data-design=sharp] .play-dock button,body[data-design=sharp] .play-dock inp
 body[data-design=sharp] .context-card{border-top:2px solid var(--accent)}
 
 /* Focus / concentrate modes */
-body.concentrate .options,body.concentrate .bottom-tabs{display:none}
+body.concentrate .options{display:none}
 body.concentrate .guide:before{top:15%}body.concentrate .guide:after{bottom:15%}
 body.concentrate .top-bar{display:flex}
 body[data-focus=controls] .reader-fit,body[data-focus=history] .reader-fit{height:auto!important}
-body[data-focus=display] .stage{flex:1 1 auto;height:auto;max-height:none;min-height:calc(var(--size) * 1.6 + 48px)}
+body[data-focus=display] .stage,body.fixed-font[data-focus=display] .stage{flex:1 1 auto;height:auto;max-height:none;min-height:calc(var(--size) * 1.6 + 48px)}
 /* Fixed size: stage stays tall enough for two tight lines, so chunks don't jump the layout */
 body.fixed-font .stage{height:calc(var(--size) * 2.3 + 52px);min-height:calc(var(--size) * 2.3 + 52px);max-height:calc(var(--size) * 2.3 + 52px)}
 body.fixed-font #word{
@@ -320,7 +320,6 @@ body.fixed-font #word{
 #status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 body[data-focus=text] #contextCard:not([hidden]){display:flex}
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #read>.section-head,
-body:is([data-focus=text],[data-focus=history],[data-focus=display]) .play-dock,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #readingSourceInfo,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #planReview,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) .shortcuts,
@@ -1048,7 +1047,7 @@ async function refreshFontAvailability(){const ticket=++fontCheckId;const id=sta
  applySettings();
 }
 function updateHeaderHeight(){document.documentElement.style.setProperty('--header-height',document.querySelector('header').getBoundingClientRect().height+'px')}
-function syncDock(){const mode=state.settings.focusMode||'normal';$('playDock').hidden=$('read').hidden||mode==='text'||mode==='history'||mode==='display'}
+function syncDock(){$('playDock').hidden=!!$('read').hidden}
 function syncChromeMetrics(){syncDock();const chrome=document.querySelector('.bottom-chrome');const tabs=document.querySelector('.bottom-tabs');const tabsHidden=getComputedStyle(tabs).display==='none';const dock=$('playDock');const dockHidden=dock.hidden||getComputedStyle(dock).display==='none';chrome.classList.toggle('chrome-empty',dockHidden&&tabsHidden);let chromeH=0;if(!dockHidden||!tabsHidden){const rect=chrome.getBoundingClientRect();chromeH=Math.ceil(Math.max(rect.height,window.innerHeight-rect.top))}else{chromeH=Math.ceil($('safeProbe').getBoundingClientRect().height)}const dockH=dockHidden?0:dock.getBoundingClientRect().height;const tabH=tabsHidden?0:tabs.getBoundingClientRect().height;document.documentElement.style.setProperty('--chrome-h',chromeH+'px');document.documentElement.style.setProperty('--dock-h',dockH+'px');document.documentElement.style.setProperty('--tabbar-offset',tabH+'px');return {dockH,tabH,chromeH}}
 let layoutRAF=0;
 function scheduleLayout(){cancelAnimationFrame(layoutRAF);layoutRAF=requestAnimationFrame(layoutReader)}
