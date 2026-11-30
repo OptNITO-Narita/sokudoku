@@ -21,7 +21,9 @@
   --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
   --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
   --topbar-h:48px;--tabbar-h:56px;--header-scale:1;--ui-scale:1;--page-width:100%;
-  --dock-h:148px;--tabbar-offset:calc(var(--tabbar-h) + var(--safe-bottom));
+  --dock-h:148px;--tabbar-offset:var(--tabbar-h);
+  --chrome-h:calc(148px + var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+  --safe-bottom-extra:0px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{height:100%;background:var(--paper)}
@@ -81,7 +83,7 @@ kbd{font:inherit;color:var(--ink)}
 /* Main content */
 main{
   flex:1;min-height:0;width:100%;max-width:100%;
-  padding:8px 14px calc(12px + var(--dock-h) + var(--tabbar-offset));
+  padding:8px 14px calc(12px + var(--chrome-h));
   overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;
   zoom:var(--ui-scale,1);
 }
@@ -96,7 +98,7 @@ main{
 .reader-fit{display:flex;flex-direction:column;min-height:180px;overflow:hidden}
 .reader-primary{min-width:0;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
 .stage{
-  flex:1 1 auto;height:auto;min-height:96px;max-height:none;
+  flex:0 0 auto;height:calc(var(--size) * 1.6 + 48px);min-height:110px;max-height:220px;
   display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
   touch-action:manipulation;user-select:none;-webkit-user-select:none;
   border-radius:12px;background:transparent;
@@ -111,10 +113,10 @@ main{
 #word.focus{color:var(--accent)}
 .stage-label{position:absolute;bottom:8px;font-size:11px;letter-spacing:.06em;color:var(--muted);pointer-events:none}
 
-.context-card{border:1px solid var(--line);border-radius:13px;background:var(--panel);overflow:hidden;flex:0 0 auto;min-height:0;max-height:42%;display:flex;flex-direction:column}
+.context-card{border:1px solid var(--line);border-radius:13px;background:var(--panel);overflow:hidden;flex:1 1 auto;min-height:0;max-height:none;display:flex;flex-direction:column}
 .context-head{padding:6px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);flex-shrink:0}
 #context{
-  flex:1;min-height:0;height:auto;max-height:calc(2.1em * 2 + 20px);overflow:auto;padding:10px 14px;
+  flex:1;min-height:0;height:auto;max-height:none;overflow:auto;padding:10px 14px;
   font-family:var(--reader-font);font-size:16px;line-height:2.1;white-space:pre-wrap;overflow-wrap:anywhere;
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
 }
@@ -149,14 +151,22 @@ main{
 .reader-extras{margin-top:14px}
 .reader-extras .speed-presets{margin-bottom:4px}
 
-/* Fixed playback dock, always above the tab bar on the 読む tab */
-.play-dock{
-  position:fixed;left:0;right:0;bottom:var(--tabbar-offset);z-index:45;
-  display:flex;flex-direction:column;gap:3px;
-  padding:5px calc(10px + var(--safe-right)) 5px calc(10px + var(--safe-left));
+/* Dock stacked above the tab bar inside one fixed footer, so the safe area cannot cover a row */
+.bottom-chrome{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  display:flex;flex-direction:column;align-items:stretch;
   background:color-mix(in srgb,var(--panel) 96%,transparent);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-top:1px solid var(--line);
+}
+.bottom-chrome .safe-pad{flex:0 0 auto;height:max(env(safe-area-inset-bottom,0px),var(--safe-bottom-extra,0px))}
+.bottom-chrome.chrome-empty{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+.bottom-chrome.chrome-empty .safe-pad{height:0}
+#safeProbe{position:fixed;left:0;bottom:0;width:0;height:max(env(safe-area-inset-bottom,0px),var(--safe-bottom-extra,0px));pointer-events:none;visibility:hidden}
+.play-dock{
+  position:relative;flex:0 0 auto;bottom:auto;
+  display:flex;flex-direction:column;gap:3px;
+  padding:5px calc(10px + env(safe-area-inset-right,0px)) 5px calc(10px + env(safe-area-inset-left,0px));
+  background:transparent;border-top:1px solid var(--line);overflow:visible;
 }
 .play-dock[hidden]{display:none!important}
 .play-dock .timeline{margin:0}
@@ -258,15 +268,13 @@ textarea{resize:vertical;width:100%;min-height:180px;line-height:1.9;padding:14p
 .desktop-tools .width-control output{min-width:40px;font-variant-numeric:tabular-nums}
 #saveNote{font-size:12px;color:var(--muted)}
 
-/* Bottom tab bar */
+/* Bottom tab bar — safe area lives on .bottom-chrome, not here */
 .bottom-tabs{
-  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  position:relative;left:auto;right:auto;bottom:auto;flex:0 0 auto;
   display:flex;justify-content:space-around;align-items:stretch;
-  padding:4px 8px calc(4px + var(--safe-bottom));
-  background:color-mix(in srgb,var(--panel) 94%,transparent);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-top:1px solid var(--line);
-  min-height:calc(var(--tabbar-h) + var(--safe-bottom));
+  padding:4px calc(8px + env(safe-area-inset-right,0px)) 4px calc(8px + env(safe-area-inset-left,0px));
+  background:transparent;border-top:1px solid var(--line);
+  min-height:var(--tabbar-h);
 }
 .bottom-tabs button{
   flex:1;border:0;background:transparent;border-radius:10px;color:var(--muted);
@@ -299,11 +307,10 @@ body[data-design=sharp] .context-card{border-top:2px solid var(--accent)}
 
 /* Focus / concentrate modes */
 body.concentrate .options,body.concentrate .bottom-tabs{display:none}
-body.concentrate .play-dock{bottom:0;padding-bottom:calc(6px + var(--safe-bottom))}
 body.concentrate .guide:before{top:15%}body.concentrate .guide:after{bottom:15%}
 body.concentrate .top-bar{display:flex}
-body[data-focus=controls] .stage,body[data-focus=history] .stage{min-height:30dvh}
 body[data-focus=controls] .reader-fit,body[data-focus=history] .reader-fit{height:auto!important}
+body[data-focus=display] .stage{flex:1 1 auto;height:auto;max-height:none;min-height:calc(var(--size) * 1.6 + 48px)}
 #status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 body[data-focus=text] #contextCard:not([hidden]){display:flex}
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #read>.section-head,
@@ -312,7 +319,7 @@ body:is([data-focus=text],[data-focus=history],[data-focus=display]) #readingSou
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #planReview,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) .shortcuts,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #exportStatus{display:none}
-body[data-focus=text] .context-card{flex:1 1 auto;max-height:46%}
+body[data-focus=text] .context-card{flex:1 1 auto;max-height:none;min-height:0}
 body[data-focus=text] #context{max-height:none}
 body[data-focus=display] .reading-history,body[data-focus=display] #contextCard{display:none!important}
 body[data-focus=history] #contextCard{display:none!important}
@@ -545,6 +552,7 @@ body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
 </section>
 </main>
 
+<div class="bottom-chrome" id="bottomChrome">
 <div class="play-dock" id="playDock">
   <div class="timeline">
     <input id="seek" aria-label="読書位置" type="range" min="0" max="0" value="0">
@@ -580,6 +588,9 @@ body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
     設定
   </button>
 </nav>
+<div class="safe-pad" aria-hidden="true"></div>
+</div>
+<div id="safeProbe" aria-hidden="true"></div>
 
 <script id="rsvp-sources">
 const RSVPSource = (()=>{
@@ -1028,10 +1039,10 @@ async function refreshFontAvailability(){const ticket=++fontCheckId;const id=sta
 }
 function updateHeaderHeight(){document.documentElement.style.setProperty('--header-height',document.querySelector('header').getBoundingClientRect().height+'px')}
 function syncDock(){const mode=state.settings.focusMode||'normal';$('playDock').hidden=$('read').hidden||mode==='text'||mode==='history'||mode==='display'}
-function syncChromeMetrics(){syncDock();const tabs=document.querySelector('.bottom-tabs');const tabsHidden=getComputedStyle(tabs).display==='none';const dock=$('playDock');const dockHidden=dock.hidden||getComputedStyle(dock).display==='none';const tabH=tabsHidden?0:tabs.getBoundingClientRect().height;const dockH=dockHidden?0:dock.getBoundingClientRect().height;document.documentElement.style.setProperty('--dock-h',dockH+'px');document.documentElement.style.setProperty('--tabbar-offset',(tabsHidden&&dockHidden)?'env(safe-area-inset-bottom)':tabH+'px');return {dockH,tabH:tabsHidden&&dockHidden?0:tabH}}
+function syncChromeMetrics(){syncDock();const chrome=document.querySelector('.bottom-chrome');const tabs=document.querySelector('.bottom-tabs');const tabsHidden=getComputedStyle(tabs).display==='none';const dock=$('playDock');const dockHidden=dock.hidden||getComputedStyle(dock).display==='none';chrome.classList.toggle('chrome-empty',dockHidden&&tabsHidden);let chromeH=0;if(!dockHidden||!tabsHidden){const rect=chrome.getBoundingClientRect();chromeH=Math.ceil(Math.max(rect.height,window.innerHeight-rect.top))}else{chromeH=Math.ceil($('safeProbe').getBoundingClientRect().height)}const dockH=dockHidden?0:dock.getBoundingClientRect().height;const tabH=tabsHidden?0:tabs.getBoundingClientRect().height;document.documentElement.style.setProperty('--chrome-h',chromeH+'px');document.documentElement.style.setProperty('--dock-h',dockH+'px');document.documentElement.style.setProperty('--tabbar-offset',tabH+'px');return {dockH,tabH,chromeH}}
 let layoutRAF=0;
 function scheduleLayout(){cancelAnimationFrame(layoutRAF);layoutRAF=requestAnimationFrame(layoutReader)}
-function layoutReader(){const metrics=syncChromeMetrics();updateHeaderHeight();const fit=$('readerWorkspace');if(!fit||$('read').hidden)return;const mode=document.body.dataset.focus||'normal';if(mode==='controls'||mode==='history'){fit.style.height='auto';fitWord();return}const scale=(state.settings.uiScale||100)/100;const overlay=window.innerHeight-metrics.dockH-metrics.tabH;const top=fit.getBoundingClientRect().top;fit.style.height=Math.max(140,(overlay-top-10)/scale)+'px';fitWord()}
+function layoutReader(){const metrics=syncChromeMetrics();updateHeaderHeight();const fit=$('readerWorkspace');if(!fit||$('read').hidden)return;const mode=document.body.dataset.focus||'normal';if(mode==='controls'||mode==='history'){fit.style.height='auto';fitWord();return}const scale=(state.settings.uiScale||100)/100;const overlay=window.innerHeight-metrics.chromeH;const top=fit.getBoundingClientRect().top;fit.style.height=Math.max(140,(overlay-top-8)/scale)+'px';fitWord()}
 function applySettings(){const s=state.settings;document.documentElement.style.setProperty('--header-scale',s.headerScale/100);$('headerScaleValue').textContent=s.headerScale+'%';document.documentElement.style.setProperty('--ui-scale',s.uiScale/100);$('uiScaleValue').textContent=s.uiScale+'%';document.documentElement.style.setProperty('--page-width',s.pageWidth+'%');$('pageWidthValue').textContent=s.pageWidth+'%';document.documentElement.style.setProperty('--reader-font',s.fontFamily==='custom'&&s.customFont.trim()?JSON.stringify(s.customFont.trim())+',sans-serif':fonts[s.fontFamily]||fonts.mincho);document.documentElement.style.setProperty('--size',s.fontSize+'px');document.documentElement.style.setProperty('--spacing',s.letterSpacing/100+'em');document.body.dataset.theme=s.theme;document.body.dataset.design=s.design;(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--paper').trim()||'#f4f2ec'})();$('customFontField').hidden=s.fontFamily!=='custom';$('stage').classList.toggle('guide',s.guide);$('word').classList.toggle('focus',s.accentWord);$('fontPreview').style.color=s.accentWord?'var(--accent)':'var(--ink)';applyFocusMode();$('sizeValue').textContent=s.fontSize+'px';$('spacingValue').textContent=(s.letterSpacing/100).toFixed(2)+'em';$('speed').value=s.speed;$('speedNumber').value=s.speed;document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.speed)===s.speed));scheduleLayout()}
 for(const id of Object.keys(defaults)){const el=$(id);if(el.type==='checkbox')el.checked=!!state.settings[id];else el.value=state.settings[id];if(el.type==='range')state.settings[id]=Number(el.value);else if(el.tagName==='SELECT'&&!el.value){el.value=defaults[id];state.settings[id]=defaults[id]}el.addEventListener('input',()=>{const oldStart=chunks[state.index]?.start||0;state.settings[id]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(id==='focusMode'&&$('read').hidden)tab('read');if(id==='fontFamily')refreshFontAvailability();if(id==='chunk'){pause();rebuild();state.index=Math.max(0,chunks.findIndex(c=>c.end>oldStart))}applySettings();render();if(id==='focusMode')$('stage').focus({preventScroll:true});if(playing)schedule();saveSoon()})}
 function setSpeed(value){state.settings.speed=Math.max(100,Math.min(12000,Number(value)||600));applySettings();render();if(playing)schedule();saveSoon()}
@@ -1079,7 +1090,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isCom
   stage.addEventListener('touchcancel',()=>{tracking=false});
 })();
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});window.addEventListener('pagehide',persist);window.addEventListener('resize',scheduleLayout);if(window.ResizeObserver){new ResizeObserver(scheduleLayout).observe($('playDock'));new ResizeObserver(scheduleLayout).observe(document.querySelector('.bottom-tabs'))}const restoredSource=state.draftSource?{...state.draftSource}:null;draftChanged();state.draftSource=restoredSource;if(restoredSource)$('sourceStatus').textContent='入力欄に反映済みです。';showSources();applySettings();prepareText(state.text).then(()=>{rebuild();refreshFontAvailability()}).catch(()=>{$('planStatus').textContent='区切りを計算できませんでした。本文入力から再度読み込んでください。';render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});window.addEventListener('pagehide',persist);window.addEventListener('resize',scheduleLayout);if(window.ResizeObserver){const chrome=document.querySelector('.bottom-chrome');try{new ResizeObserver(scheduleLayout).observe(chrome,{box:'border-box'})}catch(e){new ResizeObserver(scheduleLayout).observe(chrome)}}const restoredSource=state.draftSource?{...state.draftSource}:null;draftChanged();state.draftSource=restoredSource;if(restoredSource)$('sourceStatus').textContent='入力欄に反映済みです。';showSources();applySettings();prepareText(state.text).then(()=>{rebuild();refreshFontAvailability()}).catch(()=>{$('planStatus').textContent='区切りを計算できませんでした。本文入力から再度読み込んでください。';render()});
 })();
 
 </script>
