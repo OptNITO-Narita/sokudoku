@@ -311,6 +311,12 @@ body.concentrate .guide:before{top:15%}body.concentrate .guide:after{bottom:15%}
 body.concentrate .top-bar{display:flex}
 body[data-focus=controls] .reader-fit,body[data-focus=history] .reader-fit{height:auto!important}
 body[data-focus=display] .stage{flex:1 1 auto;height:auto;max-height:none;min-height:calc(var(--size) * 1.6 + 48px)}
+/* Fixed size: stage stays tall enough for two tight lines, so chunks don't jump the layout */
+body.fixed-font .stage{height:calc(var(--size) * 2.3 + 52px);min-height:calc(var(--size) * 2.3 + 52px);max-height:calc(var(--size) * 2.3 + 52px)}
+body.fixed-font #word{
+  width:100%;line-height:1.15;max-height:calc(1.15em * 2);overflow:hidden;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
 #status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 body[data-focus=text] #contextCard:not([hidden]){display:flex}
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #read>.section-head,
@@ -508,6 +514,7 @@ body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
         <label class="setting"><span>表示文字サイズ</span>
           <div class="range-row"><input id="fontSize" type="range" min="24" max="120" step="2" value="56"><output id="sizeValue">56px</output></div>
         </label>
+        <label class="setting"><input id="fixedFontSize" type="checkbox" checked> 文字サイズを固定（自動縮小しない）</label>
         <label class="setting"><span>文字の間隔</span>
           <div class="range-row"><input id="letterSpacing" type="range" min="0" max="20" value="4"><output id="spacingValue">0.04em</output></div>
         </label>
@@ -671,14 +678,17 @@ function alignRSVPWord(element) {
     const box = element.getBoundingClientRect(), core = range.getBoundingClientRect();
     if (!box.width) return;
     const size = parseFloat(getComputedStyle(element).fontSize);
-    if (whole.getClientRects().length !== 1 && size > 12) {
+    const fixed = document.body.classList.contains('fixed-font');
+    if (whole.getClientRects().length !== 1) {
+      if (fixed || size <= 12) return;
       element.style.fontSize = (size - 2) + 'px';
       continue;
     }
     if (range.getClientRects().length !== 1) return;
     const shift = box.left + box.width / 2 - (core.left + core.width / 2);
     // Reserve room for the excluded punctuation too, so it does not get clipped.
-    if (box.width + Math.abs(shift) * 2 > available && size > 12) {
+    if (box.width + Math.abs(shift) * 2 > available) {
+      if (fixed || size <= 12) return;
       element.style.fontSize = (size - 2) + 'px';
       continue;
     }
@@ -985,7 +995,7 @@ authorization of the copyright holder.
 (()=>{'use strict';
 const $=id=>document.getElementById(id), key='rsvp-atelier-v1';
 const sample='文章を読むとき、私たちの視線は、行から行へと動いています。\n\nこの小さな読書室では、ことばがひとつずつ、画面の中央に現れます。目を動かすかわりに、流れてくる文章のリズムに耳を澄ませるように読んでみましょう。\n\nはじめは、ゆっくりでかまいません。読みやすい速度を見つけたら、少しずつ速くしてみてください。立ち止まりたいときは、いつでも停止できます。\n\n「本文入力」から好きな文章を入れ、「デザイン・文字」でフォントや大きさを整えられます。あなたの読書を、あなたのペースで。';
-const defaults={focusMode:'normal',headerScale:100,uiScale:100,pageWidth:100,speed:600,chunk:'6',punctuation:true,follow:true,showContext:true,showHistory:true,design:'minimal',customFont:'',fontFamily:'recommended',fontSize:56,letterSpacing:4,theme:'paper',guide:true,accentWord:false};
+const defaults={focusMode:'normal',headerScale:100,uiScale:100,pageWidth:100,speed:600,chunk:'6',punctuation:true,follow:true,showContext:true,showHistory:true,design:'minimal',customFont:'',fontFamily:'recommended',fontSize:56,letterSpacing:4,theme:'paper',guide:true,accentWord:false,fixedFontSize:true};
 const textLength=value=>Array.from(value).length;
 function cleanSettings(input){const clean={...defaults};if(!input||typeof input!=='object'||Array.isArray(input))return clean;for(const [id,fallback] of Object.entries(defaults)){const value=input[id];if(typeof value!==typeof fallback)continue;if(typeof fallback==='number'&&!Number.isFinite(value))continue;clean[id]=typeof value==='string'?value.slice(0,100):value;}return clean;}
 let state={text:sample,title:'自分のペースで、読む',draft:sample,draftTitle:'自分のペースで、読む',index:0,settings:{...defaults}}, chunks=[],nodes=[],highlighted=null,preparedText=null,prepared=null,preparing=false,remainingTimes=[],timingKey='',timer=null,playing=false,ended=false,saveTimer=null;
@@ -1017,7 +1027,7 @@ $('historyList').addEventListener('scroll',()=>{const el=$('historyList');histor
 function rebuild(){historyIndex=-1;historyFollow=true;$('historyList').replaceChildren();chunks=split(state.text);state.index=Math.max(0,Math.min(state.index,chunks.length-1));const frag=document.createDocumentFragment();nodes=[];highlighted=null;timingKey='';let end=0;chunks.forEach((c,i)=>{frag.append(document.createTextNode(state.text.slice(end,c.start)));const span=document.createElement('span');span.textContent=c.text;span.dataset.index=i;nodes.push(span);frag.append(span);end=c.end});frag.append(document.createTextNode(state.text.slice(end)));$('context').replaceChildren(frag);$('seek').max=Math.max(0,chunks.length-1);$('bookTitle').textContent=state.title||'無題';ended=false;showPlan();showSources();render();}
 function duration(i){const text=chunks[i]?.text||'';const base=(chunks[i]?.chars||0)*60000/state.settings.speed;return Math.max(8,base)*(state.settings.punctuation?(chunks[i]?.pause||1):1)}
 function render(){updateHistory();const c=chunks[state.index];$('word').textContent=c?.text.trim()||'本文を入力してください';if(highlighted!==nodes[state.index]){highlighted?.classList.remove('current');highlighted=nodes[state.index];highlighted?.classList.add('current')}$('seek').value=state.index;$('progress').textContent=chunks.length?`${state.index+1} / ${chunks.length} まとまり　·　${Math.round((state.index+1)/chunks.length*100)}%`:'0 / 0';const cacheKey=state.settings.speed+':'+state.settings.punctuation;if(timingKey!==cacheKey){remainingTimes=new Float64Array(chunks.length+1);for(let i=chunks.length-1;i>=0;i--)remainingTimes[i]=remainingTimes[i+1]+duration(i);timingKey=cacheKey}const ms=remainingTimes[state.index]||0;const secs=Math.ceil(ended?0:ms/1000);$('remaining').textContent=`残り 約${Math.floor(secs/60)}分${String(secs%60).padStart(2,'0')}秒`;$('play').textContent=playing?'⏸ 一時停止':ended?'↻ もう一度':'▶ 再生';$('status').textContent=playing?'読書中':ended?'最後まで読みました':chunks.length?'再生すると、ことばが流れます':'「本文入力」から文章を追加してください';for(const id of ['play','stop','restart','prev','next','seek','exportDisplay','exportDisplaySettings','exportWithHistory','exportWithHistorySettings'])$(id).disabled=preparing||!chunks.length;if(state.settings.follow&&nodes[state.index]&&!$('read').hidden){const box=$('context'),n=nodes[state.index];const br=box.getBoundingClientRect(),nr=n.getBoundingClientRect();if(nr.top<br.top+20||nr.bottom>br.bottom-20)box.scrollTop+=(nr.top-br.top)/(state.settings.uiScale/100)-box.clientHeight/2;}fitWord();}
-function fitWord(){const el=$('word');el.style.fontSize=state.settings.fontSize+'px';let size=Number(state.settings.fontSize);while((el.scrollWidth>$('stage').clientWidth||el.scrollHeight>$('stage').clientHeight*0.85)&&size>18){size-=2;el.style.fontSize=size+'px'}alignRSVPWord(el)}
+function fitWord(){const el=$('word');el.style.fontSize=state.settings.fontSize+'px';if(state.settings.fixedFontSize){alignRSVPWord(el);return}let size=Number(state.settings.fontSize);while((el.scrollWidth>$('stage').clientWidth||el.scrollHeight>$('stage').clientHeight*0.85)&&size>18){size-=2;el.style.fontSize=size+'px'}alignRSVPWord(el)}
 function pause(){clearTimeout(timer);timer=null;playing=false;render();persist()}
 function schedule(){clearTimeout(timer);timer=setTimeout(()=>{if(!playing)return;if(state.index>=chunks.length-1){ended=true;pause();return}state.index++;render();saveSoon();schedule()},duration(state.index))}
 function play(){if(preparing||!chunks.length)return;if(playing){pause();return}if(ended){state.index=0;ended=false}playing=true;render();schedule()}
@@ -1043,7 +1053,7 @@ function syncChromeMetrics(){syncDock();const chrome=document.querySelector('.bo
 let layoutRAF=0;
 function scheduleLayout(){cancelAnimationFrame(layoutRAF);layoutRAF=requestAnimationFrame(layoutReader)}
 function layoutReader(){const metrics=syncChromeMetrics();updateHeaderHeight();const fit=$('readerWorkspace');if(!fit||$('read').hidden)return;const mode=document.body.dataset.focus||'normal';if(mode==='controls'||mode==='history'){fit.style.height='auto';fitWord();return}const scale=(state.settings.uiScale||100)/100;const overlay=window.innerHeight-metrics.chromeH;const top=fit.getBoundingClientRect().top;fit.style.height=Math.max(140,(overlay-top-8)/scale)+'px';fitWord()}
-function applySettings(){const s=state.settings;document.documentElement.style.setProperty('--header-scale',s.headerScale/100);$('headerScaleValue').textContent=s.headerScale+'%';document.documentElement.style.setProperty('--ui-scale',s.uiScale/100);$('uiScaleValue').textContent=s.uiScale+'%';document.documentElement.style.setProperty('--page-width',s.pageWidth+'%');$('pageWidthValue').textContent=s.pageWidth+'%';document.documentElement.style.setProperty('--reader-font',s.fontFamily==='custom'&&s.customFont.trim()?JSON.stringify(s.customFont.trim())+',sans-serif':fonts[s.fontFamily]||fonts.mincho);document.documentElement.style.setProperty('--size',s.fontSize+'px');document.documentElement.style.setProperty('--spacing',s.letterSpacing/100+'em');document.body.dataset.theme=s.theme;document.body.dataset.design=s.design;(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--paper').trim()||'#f4f2ec'})();$('customFontField').hidden=s.fontFamily!=='custom';$('stage').classList.toggle('guide',s.guide);$('word').classList.toggle('focus',s.accentWord);$('fontPreview').style.color=s.accentWord?'var(--accent)':'var(--ink)';applyFocusMode();$('sizeValue').textContent=s.fontSize+'px';$('spacingValue').textContent=(s.letterSpacing/100).toFixed(2)+'em';$('speed').value=s.speed;$('speedNumber').value=s.speed;document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.speed)===s.speed));scheduleLayout()}
+function applySettings(){const s=state.settings;document.documentElement.style.setProperty('--header-scale',s.headerScale/100);$('headerScaleValue').textContent=s.headerScale+'%';document.documentElement.style.setProperty('--ui-scale',s.uiScale/100);$('uiScaleValue').textContent=s.uiScale+'%';document.documentElement.style.setProperty('--page-width',s.pageWidth+'%');$('pageWidthValue').textContent=s.pageWidth+'%';document.documentElement.style.setProperty('--reader-font',s.fontFamily==='custom'&&s.customFont.trim()?JSON.stringify(s.customFont.trim())+',sans-serif':fonts[s.fontFamily]||fonts.mincho);document.documentElement.style.setProperty('--size',s.fontSize+'px');document.documentElement.style.setProperty('--spacing',s.letterSpacing/100+'em');document.body.dataset.theme=s.theme;document.body.dataset.design=s.design;(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--paper').trim()||'#f4f2ec'})();$('customFontField').hidden=s.fontFamily!=='custom';$('stage').classList.toggle('guide',s.guide);$('word').classList.toggle('focus',s.accentWord);document.body.classList.toggle('fixed-font',!!s.fixedFontSize);$('fontPreview').style.color=s.accentWord?'var(--accent)':'var(--ink)';applyFocusMode();$('sizeValue').textContent=s.fontSize+'px';$('spacingValue').textContent=(s.letterSpacing/100).toFixed(2)+'em';$('speed').value=s.speed;$('speedNumber').value=s.speed;document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.speed)===s.speed));scheduleLayout()}
 for(const id of Object.keys(defaults)){const el=$(id);if(el.type==='checkbox')el.checked=!!state.settings[id];else el.value=state.settings[id];if(el.type==='range')state.settings[id]=Number(el.value);else if(el.tagName==='SELECT'&&!el.value){el.value=defaults[id];state.settings[id]=defaults[id]}el.addEventListener('input',()=>{const oldStart=chunks[state.index]?.start||0;state.settings[id]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(id==='focusMode'&&$('read').hidden)tab('read');if(id==='fontFamily')refreshFontAvailability();if(id==='chunk'){pause();rebuild();state.index=Math.max(0,chunks.findIndex(c=>c.end>oldStart))}applySettings();render();if(id==='focusMode')$('stage').focus({preventScroll:true});if(playing)schedule();saveSoon()})}
 function setSpeed(value){state.settings.speed=Math.max(100,Math.min(12000,Number(value)||600));applySettings();render();if(playing)schedule();saveSoon()}
 async function exportDisplay(includeHistory=false){
