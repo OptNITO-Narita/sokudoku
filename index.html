@@ -21,12 +21,14 @@
   --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
   --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
   --topbar-h:48px;--tabbar-h:56px;--header-scale:1;--ui-scale:1;--page-width:100%;
+  --dock-h:148px;--tabbar-offset:calc(var(--tabbar-h) + var(--safe-bottom));
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{height:100%;background:var(--paper)}
 html,body{overscroll-behavior:none}
 body{
-  margin:0;min-height:100%;min-height:100dvh;background:var(--paper);color:var(--ink);
+  margin:0;height:100dvh;min-height:100dvh;max-height:100dvh;overflow:hidden;
+  background:var(--paper);color:var(--ink);
   font:16px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;
   padding:0;display:flex;flex-direction:column;
   padding-left:var(--safe-left);padding-right:var(--safe-right);
@@ -79,7 +81,7 @@ kbd{font:inherit;color:var(--ink)}
 /* Main content */
 main{
   flex:1;min-height:0;width:100%;max-width:100%;
-  padding:10px 14px calc(14px + var(--tabbar-h) + var(--safe-bottom));
+  padding:8px 14px calc(12px + var(--dock-h) + var(--tabbar-offset));
   overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;
   zoom:var(--ui-scale,1);
 }
@@ -90,11 +92,11 @@ main{
 #exportStatus{font-size:12px;color:var(--muted);margin:0 0 8px}
 #exportStatus:empty{display:none}
 
-/* Reader layout: stage hero, then context, then history */
-.reader-workspace{display:flex;flex-direction:column;gap:12px}
-.reader-primary{min-width:0}
+/* Reader: stage + context fill the screen; history and options scroll below */
+.reader-fit{display:flex;flex-direction:column;min-height:180px;overflow:hidden}
+.reader-primary{min-width:0;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
 .stage{
-  height:min(42vh,320px);min-height:200px;max-height:380px;
+  flex:1 1 auto;height:auto;min-height:96px;max-height:none;
   display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
   touch-action:manipulation;user-select:none;-webkit-user-select:none;
   border-radius:12px;background:transparent;
@@ -109,10 +111,10 @@ main{
 #word.focus{color:var(--accent)}
 .stage-label{position:absolute;bottom:8px;font-size:11px;letter-spacing:.06em;color:var(--muted);pointer-events:none}
 
-.context-card{border:1px solid var(--line);border-radius:13px;background:var(--panel);overflow:hidden}
-.context-head{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+.context-card{border:1px solid var(--line);border-radius:13px;background:var(--panel);overflow:hidden;flex:0 0 auto;min-height:0;max-height:42%;display:flex;flex-direction:column}
+.context-head{padding:6px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);flex-shrink:0}
 #context{
-  height:min(28vh,220px);overflow:auto;padding:14px 16px;
+  flex:1;min-height:0;height:auto;max-height:calc(2.1em * 2 + 20px);overflow:auto;padding:10px 14px;
   font-family:var(--reader-font);font-size:16px;line-height:2.1;white-space:pre-wrap;overflow-wrap:anywhere;
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
 }
@@ -123,6 +125,7 @@ main{
 .reading-history{
   border:1px solid var(--line);border-radius:13px;background:var(--panel);
   display:flex;flex-direction:column;max-height:min(32vh,260px);min-height:120px;overflow:hidden;
+  margin-top:12px;
 }
 .history-heading{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -141,23 +144,44 @@ main{
 }
 #historyList button:active{background:var(--tint)}
 #historyList button[aria-current=true]{background:var(--tint);color:var(--ink);box-shadow:inset 3px 0 var(--accent);font-weight:500}
-.reader-workspace.without-history .reading-history{display:none}
+.reader-fit.without-history + .reading-history{display:none}
 
-.timeline{margin-top:14px}
-#seek{width:100%;display:block}
-.progress-meta{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--muted)}
+.reader-extras{margin-top:14px}
+.reader-extras .speed-presets{margin-bottom:4px}
 
-.controls{display:flex;flex-direction:column;gap:14px;margin-top:14px}
-.transport{display:flex;gap:8px;justify-content:center;align-items:center}
-.transport button{min-width:48px;min-height:48px;padding:12px 14px;font-size:16px}
-#play{min-width:132px;font-weight:600}
-.speed-control{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+/* Fixed playback dock, always above the tab bar on the 読む tab */
+.play-dock{
+  position:fixed;left:0;right:0;bottom:var(--tabbar-offset);z-index:45;
+  display:flex;flex-direction:column;gap:3px;
+  padding:5px calc(10px + var(--safe-right)) 5px calc(10px + var(--safe-left));
+  background:color-mix(in srgb,var(--panel) 96%,transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+}
+.play-dock[hidden]{display:none!important}
+.play-dock .timeline{margin:0}
+.play-dock #seek{width:100%;display:block;min-height:18px;height:20px;margin:0}
+.play-dock .progress-meta{
+  display:flex;justify-content:space-between;gap:8px;margin:0;
+  font-size:11px;line-height:1.2;color:var(--muted);white-space:nowrap;
+}
+.play-dock .progress-meta span{overflow:hidden;text-overflow:ellipsis}
+.play-dock .transport{display:flex;gap:6px;justify-content:center;align-items:center;margin:0}
+.play-dock .transport button{
+  min-width:36px;min-height:40px;padding:6px 4px;font-size:16px;
+  white-space:nowrap;line-height:1;flex:0 0 auto;
+}
+.play-dock #play{flex:1 1 auto;min-width:0;font-weight:600;font-size:15px;padding:6px 8px}
+.play-dock #stop{width:40px;min-width:40px;padding:6px 0;font-size:15px}
+.dock-speed{display:flex;align-items:center;gap:6px;min-width:0}
+.dock-speed button{min-width:36px;min-height:32px;padding:4px 8px;flex:0 0 auto;line-height:1}
+.dock-speed #speed{flex:1;min-width:0;min-height:18px;height:20px}
+.dock-speed #speedNumber{width:4.5em;min-height:32px;padding:4px 6px;text-align:right}
+.dock-speed .unit{font-size:11px;color:var(--muted);white-space:nowrap;flex:0 0 auto}
 .speed-presets{display:flex;gap:6px;width:100%}
 .speed-presets button{flex:1;padding:10px 8px;font-size:14px;min-height:44px;white-space:nowrap}
 .speed-presets small{font-size:10px;color:inherit;opacity:.8;display:block}
 .speed-presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:white}
-.speed-control input[type=range]{flex:1;min-width:80px}
-#speedNumber{width:88px;padding:10px 8px;min-height:44px}
 
 .options{
   display:flex;flex-direction:column;gap:12px;margin:16px 0 0;padding-top:14px;
@@ -269,26 +293,27 @@ body[data-design=minimal] button,body[data-design=minimal] input,body[data-desig
 body[data-design=paper] .context-card,body[data-design=paper] .editor,body[data-design=paper] .settings,body[data-design=paper] .reading-history{box-shadow:0 3px 12px #00000008}
 body[data-design=sharp] button,body[data-design=sharp] input,body[data-design=sharp] select,body[data-design=sharp] textarea,
 body[data-design=sharp] .context-card,body[data-design=sharp] .settings,body[data-design=sharp] .editor,
-body[data-design=sharp] .font-preview,body[data-design=sharp] .reading-history,body[data-design=sharp] .bottom-tabs button{border-radius:0}
+body[data-design=sharp] .font-preview,body[data-design=sharp] .reading-history,body[data-design=sharp] .bottom-tabs button,
+body[data-design=sharp] .play-dock button,body[data-design=sharp] .play-dock input{border-radius:0}
 body[data-design=sharp] .context-card{border-top:2px solid var(--accent)}
 
 /* Focus / concentrate modes */
 body.concentrate .options,body.concentrate .bottom-tabs{display:none}
-body.concentrate main{padding-bottom:calc(14px + var(--safe-bottom))}
-body.concentrate .stage{height:min(55dvh,420px);min-height:240px}
+body.concentrate .play-dock{bottom:0;padding-bottom:calc(6px + var(--safe-bottom))}
 body.concentrate .guide:before{top:15%}body.concentrate .guide:after{bottom:15%}
 body.concentrate .top-bar{display:flex}
+body[data-focus=controls] .stage,body[data-focus=history] .stage{min-height:30dvh}
+body[data-focus=controls] .reader-fit,body[data-focus=history] .reader-fit{height:auto!important}
 #status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-body[data-focus=text] #contextCard:not([hidden]){display:block}
+body[data-focus=text] #contextCard:not([hidden]){display:flex}
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #read>.section-head,
-body:is([data-focus=text],[data-focus=history],[data-focus=display]) .timeline,
-body:is([data-focus=text],[data-focus=history],[data-focus=display]) .controls,
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) .play-dock,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #readingSourceInfo,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #planReview,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) .shortcuts,
 body:is([data-focus=text],[data-focus=history],[data-focus=display]) #exportStatus{display:none}
-body:is([data-focus=history],[data-focus=display]) .stage{height:calc(max(160px, 100dvh - var(--header-height, 64px) - var(--safe-bottom) - 24px) / var(--ui-scale,1));max-height:none}
-body[data-focus=text] .stage{height:calc(38dvh / var(--ui-scale,1))}
+body[data-focus=text] .context-card{flex:1 1 auto;max-height:46%}
+body[data-focus=text] #context{max-height:none}
 body[data-focus=display] .reading-history,body[data-focus=display] #contextCard{display:none!important}
 body[data-focus=history] #contextCard{display:none!important}
 body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
@@ -328,7 +353,7 @@ body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
 <main>
 <section id="read" role="tabpanel" aria-labelledby="tab-read">
   <p id="exportStatus" role="status"></p>
-  <div class="reader-workspace" id="readerWorkspace">
+  <div class="reader-fit" id="readerWorkspace">
     <div class="reader-primary">
       <div class="stage guide" id="stage" tabindex="0" role="button" aria-label="タップで再生・一時停止。左右スワイプで前後へ">
         <div id="word"></div>
@@ -339,55 +364,38 @@ body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
         <div id="context" tabindex="0" aria-label="本文。タップで読書位置を変更できます"></div>
       </div>
     </div>
-    <aside id="readingHistory" class="reading-history" aria-label="表示履歴">
-      <div class="history-heading">
-        <span>表示履歴 <small>最新300件</small></span>
-        <button id="historyLatest" type="button" title="履歴の末尾を表示し、追従を再開">最新へ ↓</button>
-      </div>
-      <div id="historyList" tabindex="0" aria-label="表示した語句の履歴。タップするとその位置へ戻ります。"></div>
-    </aside>
   </div>
-  <div class="timeline">
-    <input id="seek" aria-label="読書位置" type="range" min="0" max="0" value="0">
-    <div class="progress-meta"><span id="progress">0 / 0</span><span id="remaining">残り —</span></div>
-  </div>
-  <div class="controls">
-    <div class="transport">
-      <button id="restart" title="最初に戻る" aria-label="最初に戻る">↤</button>
-      <button id="prev" title="前のまとまり" aria-label="前のまとまり">‹</button>
-      <button id="play" class="primary">▶ 再生</button>
-      <button id="stop" title="現在位置で停止">■ 停止</button>
-      <button id="next" title="次のまとまり" aria-label="次のまとまり">›</button>
+  <aside id="readingHistory" class="reading-history" aria-label="表示履歴">
+    <div class="history-heading">
+      <span>表示履歴 <small>最新300件</small></span>
+      <button id="historyLatest" type="button" title="履歴の末尾を表示し、追従を再開">最新へ ↓</button>
     </div>
-    <div class="speed-control">
-      <div class="speed-presets" role="group" aria-label="速度のプリセット">
-        <button type="button" data-speed="2000" aria-pressed="false">遅 <small>2000</small></button>
-        <button type="button" data-speed="6000" aria-pressed="false">普 <small>6000</small></button>
-        <button type="button" data-speed="10000" aria-pressed="false">速 <small>10000</small></button>
-      </div>
-      <label for="speed">速度</label>
-      <input id="speed" type="range" min="100" max="12000" step="50" value="600">
-      <input id="speedNumber" aria-label="速度の数値" type="number" min="100" max="12000" step="50" value="600">
-      <span class="muted">文字/分</span>
+    <div id="historyList" tabindex="0" aria-label="表示した語句の履歴。タップするとその位置へ戻ります。"></div>
+  </aside>
+  <div class="reader-extras">
+    <div class="speed-presets" role="group" aria-label="速度のプリセット">
+      <button type="button" data-speed="2000" aria-pressed="false">遅 <small>2000</small></button>
+      <button type="button" data-speed="6000" aria-pressed="false">普 <small>6000</small></button>
+      <button type="button" data-speed="10000" aria-pressed="false">速 <small>10000</small></button>
     </div>
+    <div class="options">
+      <label>まとまり <select id="chunk"><option value="4">短め・約4文字</option><option value="6" selected>標準・約6文字</option><option value="10">長め・約10文字</option><option value="word">単語中心・助詞をつなぐ</option></select></label>
+      <label><input id="punctuation" type="checkbox" checked>句読点でひと息</label>
+      <label><input id="follow" type="checkbox" checked>本文を追従</label>
+      <label><input id="showContext" type="checkbox" checked>本文を表示</label>
+      <label><input id="showHistory" type="checkbox" checked>履歴を表示</label>
+    </div>
+    <p id="readingSourceInfo" class="help"></p>
+    <details id="planReview" class="help">
+      <summary><span id="planStatus" role="status">区切りを準備しています</span> · 区切りを確認</summary>
+      <p>括弧・句読点・助詞・数値を考慮して、4種類の区切りを事前計算します。文法を完全に理解する処理ではないため、文章によっては不自然な区切りが残ります。</p>
+      <div id="planPreview" class="plan-preview"></div>
+    </details>
+    <details class="shortcuts">
+      <summary>キーボード操作（外部キーボード向け）</summary>
+      <p><kbd>Space</kbd> 再生 / 一時停止　 <kbd>← →</kbd> 前後へ　 <kbd>↑ ↓</kbd> 速度　 <kbd>Esc</kbd> 集中表示を5段階で切り替え<br>画面中央を左右スワイプでも前後へ移動できます。</p>
+    </details>
   </div>
-  <div class="options">
-    <label>まとまり <select id="chunk"><option value="4">短め・約4文字</option><option value="6" selected>標準・約6文字</option><option value="10">長め・約10文字</option><option value="word">単語中心・助詞をつなぐ</option></select></label>
-    <label><input id="punctuation" type="checkbox" checked>句読点でひと息</label>
-    <label><input id="follow" type="checkbox" checked>本文を追従</label>
-    <label><input id="showContext" type="checkbox" checked>本文を表示</label>
-    <label><input id="showHistory" type="checkbox" checked>履歴を表示</label>
-  </div>
-  <p id="readingSourceInfo" class="help"></p>
-  <details id="planReview" class="help">
-    <summary><span id="planStatus" role="status">区切りを準備しています</span> · 区切りを確認</summary>
-    <p>括弧・句読点・助詞・数値を考慮して、4種類の区切りを事前計算します。文法を完全に理解する処理ではないため、文章によっては不自然な区切りが残ります。</p>
-    <div id="planPreview" class="plan-preview"></div>
-  </details>
-  <details class="shortcuts">
-    <summary>キーボード操作（外部キーボード向け）</summary>
-    <p><kbd>Space</kbd> 再生 / 一時停止　 <kbd>← →</kbd> 前後へ　 <kbd>↑ ↓</kbd> 速度　 <kbd>Esc</kbd> 集中表示を5段階で切り替え<br>画面中央を左右スワイプでも前後へ移動できます。</p>
-  </details>
 </section>
 
 <section id="input" role="tabpanel" aria-labelledby="tab-input" hidden>
@@ -536,6 +544,27 @@ body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
   </div>
 </section>
 </main>
+
+<div class="play-dock" id="playDock">
+  <div class="timeline">
+    <input id="seek" aria-label="読書位置" type="range" min="0" max="0" value="0">
+    <div class="progress-meta"><span id="progress">0 / 0</span><span id="remaining">残り —</span></div>
+  </div>
+  <div class="transport">
+    <button id="restart" type="button" title="先頭" aria-label="先頭">⇤</button>
+    <button id="prev" type="button" title="前のまとまり" aria-label="前のまとまり">‹</button>
+    <button id="play" type="button" class="primary">▶ 再生</button>
+    <button id="stop" type="button" title="現在位置で停止" aria-label="現在位置で停止">■</button>
+    <button id="next" type="button" title="次のまとまり" aria-label="次のまとまり">›</button>
+  </div>
+  <div class="dock-speed">
+    <button id="speedDown" type="button" aria-label="速度を下げる">−</button>
+    <input id="speed" aria-label="速度" type="range" min="100" max="12000" step="50" value="600">
+    <input id="speedNumber" aria-label="速度の数値" type="number" min="100" max="12000" step="50" value="600">
+    <span class="unit">文字/分</span>
+    <button id="speedUp" type="button" aria-label="速度を上げる">+</button>
+  </div>
+</div>
 
 <nav class="bottom-tabs tabs" role="tablist" aria-label="アプリの画面">
   <button role="tab" id="tab-read" aria-controls="read" aria-selected="true" data-tab="read">
@@ -976,13 +1005,13 @@ function updateHistory(){if(!chunks[state.index]||historyIndex===state.index)ret
 $('historyList').addEventListener('scroll',()=>{const el=$('historyList');historyFollow=el.scrollHeight-el.scrollTop-el.clientHeight<20});$('historyList').onclick=e=>{const b=e.target.closest('[data-history-index]');if(b)move(Number(b.dataset.historyIndex))};$('historyLatest').onclick=()=>{historyFollow=true;$('historyList').scrollTop=$('historyList').scrollHeight};
 function rebuild(){historyIndex=-1;historyFollow=true;$('historyList').replaceChildren();chunks=split(state.text);state.index=Math.max(0,Math.min(state.index,chunks.length-1));const frag=document.createDocumentFragment();nodes=[];highlighted=null;timingKey='';let end=0;chunks.forEach((c,i)=>{frag.append(document.createTextNode(state.text.slice(end,c.start)));const span=document.createElement('span');span.textContent=c.text;span.dataset.index=i;nodes.push(span);frag.append(span);end=c.end});frag.append(document.createTextNode(state.text.slice(end)));$('context').replaceChildren(frag);$('seek').max=Math.max(0,chunks.length-1);$('bookTitle').textContent=state.title||'無題';ended=false;showPlan();showSources();render();}
 function duration(i){const text=chunks[i]?.text||'';const base=(chunks[i]?.chars||0)*60000/state.settings.speed;return Math.max(8,base)*(state.settings.punctuation?(chunks[i]?.pause||1):1)}
-function render(){updateHistory();const c=chunks[state.index];$('word').textContent=c?.text.trim()||'本文を入力してください';if(highlighted!==nodes[state.index]){highlighted?.classList.remove('current');highlighted=nodes[state.index];highlighted?.classList.add('current')}$('seek').value=state.index;$('progress').textContent=chunks.length?`${state.index+1} / ${chunks.length} まとまり　·　${Math.round((state.index+1)/chunks.length*100)}%`:'0 / 0';const cacheKey=state.settings.speed+':'+state.settings.punctuation;if(timingKey!==cacheKey){remainingTimes=new Float64Array(chunks.length+1);for(let i=chunks.length-1;i>=0;i--)remainingTimes[i]=remainingTimes[i+1]+duration(i);timingKey=cacheKey}const ms=remainingTimes[state.index]||0;const secs=Math.ceil(ended?0:ms/1000);$('remaining').textContent=`残り 約${Math.floor(secs/60)}分${String(secs%60).padStart(2,'0')}秒`;$('play').textContent=playing?'Ⅱ 一時停止':ended?'↻ もう一度':'▶ 再生';$('status').textContent=playing?'読書中':ended?'最後まで読みました':chunks.length?'再生すると、ことばが流れます':'「本文入力」から文章を追加してください';for(const id of ['play','stop','restart','prev','next','seek','exportDisplay','exportDisplaySettings','exportWithHistory','exportWithHistorySettings'])$(id).disabled=preparing||!chunks.length;if(state.settings.follow&&nodes[state.index]&&!$('read').hidden){const box=$('context'),n=nodes[state.index];const br=box.getBoundingClientRect(),nr=n.getBoundingClientRect();if(nr.top<br.top+20||nr.bottom>br.bottom-20)box.scrollTop+=(nr.top-br.top)/(state.settings.uiScale/100)-box.clientHeight/2;}fitWord();}
+function render(){updateHistory();const c=chunks[state.index];$('word').textContent=c?.text.trim()||'本文を入力してください';if(highlighted!==nodes[state.index]){highlighted?.classList.remove('current');highlighted=nodes[state.index];highlighted?.classList.add('current')}$('seek').value=state.index;$('progress').textContent=chunks.length?`${state.index+1} / ${chunks.length} まとまり　·　${Math.round((state.index+1)/chunks.length*100)}%`:'0 / 0';const cacheKey=state.settings.speed+':'+state.settings.punctuation;if(timingKey!==cacheKey){remainingTimes=new Float64Array(chunks.length+1);for(let i=chunks.length-1;i>=0;i--)remainingTimes[i]=remainingTimes[i+1]+duration(i);timingKey=cacheKey}const ms=remainingTimes[state.index]||0;const secs=Math.ceil(ended?0:ms/1000);$('remaining').textContent=`残り 約${Math.floor(secs/60)}分${String(secs%60).padStart(2,'0')}秒`;$('play').textContent=playing?'⏸ 一時停止':ended?'↻ もう一度':'▶ 再生';$('status').textContent=playing?'読書中':ended?'最後まで読みました':chunks.length?'再生すると、ことばが流れます':'「本文入力」から文章を追加してください';for(const id of ['play','stop','restart','prev','next','seek','exportDisplay','exportDisplaySettings','exportWithHistory','exportWithHistorySettings'])$(id).disabled=preparing||!chunks.length;if(state.settings.follow&&nodes[state.index]&&!$('read').hidden){const box=$('context'),n=nodes[state.index];const br=box.getBoundingClientRect(),nr=n.getBoundingClientRect();if(nr.top<br.top+20||nr.bottom>br.bottom-20)box.scrollTop+=(nr.top-br.top)/(state.settings.uiScale/100)-box.clientHeight/2;}fitWord();}
 function fitWord(){const el=$('word');el.style.fontSize=state.settings.fontSize+'px';let size=Number(state.settings.fontSize);while((el.scrollWidth>$('stage').clientWidth||el.scrollHeight>$('stage').clientHeight*0.85)&&size>18){size-=2;el.style.fontSize=size+'px'}alignRSVPWord(el)}
 function pause(){clearTimeout(timer);timer=null;playing=false;render();persist()}
 function schedule(){clearTimeout(timer);timer=setTimeout(()=>{if(!playing)return;if(state.index>=chunks.length-1){ended=true;pause();return}state.index++;render();saveSoon();schedule()},duration(state.index))}
 function play(){if(preparing||!chunks.length)return;if(playing){pause();return}if(ended){state.index=0;ended=false}playing=true;render();schedule()}
 function move(index){if(preparing)return;pause();ended=false;state.index=Math.max(0,Math.min(chunks.length-1,index));render();persist()}
-function tab(name){pause();document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===name;b.setAttribute('aria-selected',active);b.tabIndex=active?0:-1;$(b.dataset.tab).hidden=!active});if(name==='read')render()}
+function tab(name){pause();document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===name;b.setAttribute('aria-selected',active);b.tabIndex=active?0:-1;$(b.dataset.tab).hidden=!active});document.querySelector('main').scrollTop=0;syncDock();if(name==='read')render();scheduleLayout()}
 document.querySelectorAll('[data-tab]').forEach(b=>{b.onclick=()=>tab(b.dataset.tab);b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...document.querySelectorAll('[data-tab]')];let i=tabs.indexOf(b);i=e.key==='Home'?0:e.key==='End'?2:(i+(e.key==='ArrowRight'?1:2))%3;tab(tabs[i].dataset.tab);tabs[i].focus()}});
 const fontChecks=new Map();let fontCheckId=0;let autoFont='hiraginoSans';
 const fontReasons={udKyokasho:'教科書体の推奨。手書きに沿った字形で読みたいときに。',udGothic:'ゴシック体の推奨。文字の見分けやすさと、そろった文字幅を重視するときに。',biz:'ゴシック体の推奨。文字の見分けやすさと、自然な文字幅を重視するときに。'};
@@ -998,7 +1027,12 @@ async function refreshFontAvailability(){const ticket=++fontCheckId;const id=sta
  applySettings();
 }
 function updateHeaderHeight(){document.documentElement.style.setProperty('--header-height',document.querySelector('header').getBoundingClientRect().height+'px')}
-function applySettings(){const s=state.settings;document.documentElement.style.setProperty('--header-scale',s.headerScale/100);$('headerScaleValue').textContent=s.headerScale+'%';document.documentElement.style.setProperty('--ui-scale',s.uiScale/100);$('uiScaleValue').textContent=s.uiScale+'%';document.documentElement.style.setProperty('--page-width',s.pageWidth+'%');$('pageWidthValue').textContent=s.pageWidth+'%';document.documentElement.style.setProperty('--reader-font',s.fontFamily==='custom'&&s.customFont.trim()?JSON.stringify(s.customFont.trim())+',sans-serif':fonts[s.fontFamily]||fonts.mincho);document.documentElement.style.setProperty('--size',s.fontSize+'px');document.documentElement.style.setProperty('--spacing',s.letterSpacing/100+'em');document.body.dataset.theme=s.theme;document.body.dataset.design=s.design;(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--paper').trim()||'#f4f2ec'})();$('customFontField').hidden=s.fontFamily!=='custom';$('stage').classList.toggle('guide',s.guide);$('word').classList.toggle('focus',s.accentWord);$('fontPreview').style.color=s.accentWord?'var(--accent)':'var(--ink)';applyFocusMode();$('sizeValue').textContent=s.fontSize+'px';$('spacingValue').textContent=(s.letterSpacing/100).toFixed(2)+'em';$('speed').value=s.speed;$('speedNumber').value=s.speed;document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.speed)===s.speed));updateHeaderHeight();fitWord()}
+function syncDock(){const mode=state.settings.focusMode||'normal';$('playDock').hidden=$('read').hidden||mode==='text'||mode==='history'||mode==='display'}
+function syncChromeMetrics(){syncDock();const tabs=document.querySelector('.bottom-tabs');const tabsHidden=getComputedStyle(tabs).display==='none';const dock=$('playDock');const dockHidden=dock.hidden||getComputedStyle(dock).display==='none';const tabH=tabsHidden?0:tabs.getBoundingClientRect().height;const dockH=dockHidden?0:dock.getBoundingClientRect().height;document.documentElement.style.setProperty('--dock-h',dockH+'px');document.documentElement.style.setProperty('--tabbar-offset',(tabsHidden&&dockHidden)?'env(safe-area-inset-bottom)':tabH+'px');return {dockH,tabH:tabsHidden&&dockHidden?0:tabH}}
+let layoutRAF=0;
+function scheduleLayout(){cancelAnimationFrame(layoutRAF);layoutRAF=requestAnimationFrame(layoutReader)}
+function layoutReader(){const metrics=syncChromeMetrics();updateHeaderHeight();const fit=$('readerWorkspace');if(!fit||$('read').hidden)return;const mode=document.body.dataset.focus||'normal';if(mode==='controls'||mode==='history'){fit.style.height='auto';fitWord();return}const scale=(state.settings.uiScale||100)/100;const overlay=window.innerHeight-metrics.dockH-metrics.tabH;const top=fit.getBoundingClientRect().top;fit.style.height=Math.max(140,(overlay-top-10)/scale)+'px';fitWord()}
+function applySettings(){const s=state.settings;document.documentElement.style.setProperty('--header-scale',s.headerScale/100);$('headerScaleValue').textContent=s.headerScale+'%';document.documentElement.style.setProperty('--ui-scale',s.uiScale/100);$('uiScaleValue').textContent=s.uiScale+'%';document.documentElement.style.setProperty('--page-width',s.pageWidth+'%');$('pageWidthValue').textContent=s.pageWidth+'%';document.documentElement.style.setProperty('--reader-font',s.fontFamily==='custom'&&s.customFont.trim()?JSON.stringify(s.customFont.trim())+',sans-serif':fonts[s.fontFamily]||fonts.mincho);document.documentElement.style.setProperty('--size',s.fontSize+'px');document.documentElement.style.setProperty('--spacing',s.letterSpacing/100+'em');document.body.dataset.theme=s.theme;document.body.dataset.design=s.design;(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--paper').trim()||'#f4f2ec'})();$('customFontField').hidden=s.fontFamily!=='custom';$('stage').classList.toggle('guide',s.guide);$('word').classList.toggle('focus',s.accentWord);$('fontPreview').style.color=s.accentWord?'var(--accent)':'var(--ink)';applyFocusMode();$('sizeValue').textContent=s.fontSize+'px';$('spacingValue').textContent=(s.letterSpacing/100).toFixed(2)+'em';$('speed').value=s.speed;$('speedNumber').value=s.speed;document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.speed)===s.speed));scheduleLayout()}
 for(const id of Object.keys(defaults)){const el=$(id);if(el.type==='checkbox')el.checked=!!state.settings[id];else el.value=state.settings[id];if(el.type==='range')state.settings[id]=Number(el.value);else if(el.tagName==='SELECT'&&!el.value){el.value=defaults[id];state.settings[id]=defaults[id]}el.addEventListener('input',()=>{const oldStart=chunks[state.index]?.start||0;state.settings[id]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(id==='focusMode'&&$('read').hidden)tab('read');if(id==='fontFamily')refreshFontAvailability();if(id==='chunk'){pause();rebuild();state.index=Math.max(0,chunks.findIndex(c=>c.end>oldStart))}applySettings();render();if(id==='focusMode')$('stage').focus({preventScroll:true});if(playing)schedule();saveSoon()})}
 function setSpeed(value){state.settings.speed=Math.max(100,Math.min(12000,Number(value)||600));applySettings();render();if(playing)schedule();saveSoon()}
 async function exportDisplay(includeHistory=false){
@@ -1016,6 +1050,8 @@ $('exportDisplay').onclick=()=>exportDisplay(false);$('exportWithHistory').oncli
 $('planPreview').onclick=e=>{const b=e.target.closest('[data-chunk-index]');if(b)move(Number(b.dataset.chunkIndex))};
 $('resetScale').onclick=()=>{state.settings.uiScale=100;$('uiScale').value=100;applySettings();saveSoon()};
 document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>setSpeed(b.dataset.speed));
+$('speedDown').onclick=()=>setSpeed(state.settings.speed-100);
+$('speedUp').onclick=()=>setSpeed(state.settings.speed+100);
 $('speedNumber').onchange=e=>setSpeed(e.target.value);$('play').onclick=play;$('stop').onclick=pause;$('restart').onclick=()=>move(0);$('prev').onclick=()=>move(state.index-1);$('next').onclick=()=>move(state.index+1);$('seek').oninput=e=>move(Number(e.target.value));$('context').onclick=e=>{const n=e.target.closest('[data-index]');if(n)move(Number(n.dataset.index))};
 let pendingSource=null,sourceController=null,sourceTimeout=null;
 function showSources(){for(const [id,source] of [['draftSourceInfo',state.draftSource],['readingSourceInfo',state.source]]){const el=$(id);el.replaceChildren();if(id==='draftSourceInfo')el.hidden=!source||!$('sourceStatus').textContent.includes('反映');if(!source)return;el.append(document.createTextNode((source.kind==='wikipedia'?'Wikipedia':'青空文庫')+' · '));const a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener';a.textContent=source.title||'出典';el.append(a);el.append(document.createTextNode(source.modified?'（取り込み後に編集）':''));if(id==='draftSourceInfo')el.append(document.createTextNode(' — '+(source.notice||'')))}}
@@ -1030,7 +1066,7 @@ $('textInput').value=state.draft;$('titleInput').value=state.draftTitle;function
 $('apply').onclick=async()=>{const value=$('textInput').value;if(!value.trim()){$('notice').textContent='読みたい文章を入力してください。';$('textInput').focus();return}if(textLength(value)>200000){$('notice').textContent='本文は20万文字以内で入力してください。';return}pause();const title=$('titleInput').value.trim()||'無題';try{await prepareText(value);state.text=value;state.title=title;state.source=state.draftSource?{...state.draftSource}:null;state.index=0;rebuild();persist();tab('read')}catch(e){$('notice').textContent='区切りの計算に失敗しました。本文を短くして再度お試しください。';render()}};
 $('loadFile').onclick=()=>$('fileInput').click();$('fileInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1000000)throw Error('1MB以内のテキストファイルを選んでください。');const value=await file.text();if(value.includes('\u0000')||value.includes('\ufffd'))throw Error('UTF-8形式のテキストファイルを選んでください。');if(textLength(value)>200000)throw Error('本文は20万文字以内にしてください。');state.draftSource=null;$('textInput').value=value;$('titleInput').value=file.name.replace(/\.txt$/i,'');draftChanged();$('notice').textContent='読み込みました。「この文章を読む」で反映します。'}catch(err){$('notice').textContent=err.message}e.target.value=''};
 const focusModes=['normal','controls','text','history','display'];
-function applyFocusMode(){const mode=state.settings.focusMode||'normal';document.body.dataset.focus=mode;document.body.classList.toggle('concentrate',mode!=='normal');const history=mode==='history'||((mode==='normal'||mode==='controls')&&state.settings.showHistory);const context=mode==='text'||(mode==='normal'&&state.settings.showContext);$('contextCard').hidden=!context;$('readingHistory').hidden=!history;$('readerWorkspace').classList.toggle('without-history',!history);if(history&&historyFollow)$('historyList').scrollTop=$('historyList').scrollHeight;}
+function applyFocusMode(){const mode=state.settings.focusMode||'normal';document.body.dataset.focus=mode;document.body.classList.toggle('concentrate',mode!=='normal');const history=mode==='history'||((mode==='normal'||mode==='controls')&&state.settings.showHistory);const context=mode==='text'||(mode==='normal'&&state.settings.showContext);$('contextCard').hidden=!context;$('readingHistory').hidden=!history;$('readerWorkspace').classList.toggle('without-history',!history);syncDock();if(history&&historyFollow)$('historyList').scrollTop=$('historyList').scrollHeight;}
 function cycleFocusMode(){if($('read').hidden)tab('read');state.settings.focusMode=focusModes[(focusModes.indexOf(state.settings.focusMode)+1)%focusModes.length];$('focusMode').value=state.settings.focusMode;applyFocusMode();fitWord();$('stage').focus({preventScroll:true});saveSoon()}
 $('concentrate').onclick=cycleFocusMode;$('stage').onclick=play;$('stage').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();play()}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isComposing){if($('read').hidden&&!document.body.classList.contains('concentrate'))return;e.preventDefault();cycleFocusMode();return}if(e.target.closest('input,textarea,select,button')||e.ctrlKey||e.metaKey||e.altKey||$('read').hidden)return;if(e.code==='Space'){e.preventDefault();play()}else if(e.key==='ArrowLeft'){e.preventDefault();move(state.index-1)}else if(e.key==='ArrowRight'){e.preventDefault();move(state.index+1)}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();setSpeed(state.settings.speed+(e.key==='ArrowUp'?50:-50))}});
@@ -1043,7 +1079,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isCom
   stage.addEventListener('touchcancel',()=>{tracking=false});
 })();
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});window.addEventListener('pagehide',persist);window.addEventListener('resize',()=>{updateHeaderHeight();fitWord()});const restoredSource=state.draftSource?{...state.draftSource}:null;draftChanged();state.draftSource=restoredSource;if(restoredSource)$('sourceStatus').textContent='入力欄に反映済みです。';showSources();applySettings();prepareText(state.text).then(()=>{rebuild();refreshFontAvailability()}).catch(()=>{$('planStatus').textContent='区切りを計算できませんでした。本文入力から再度読み込んでください。';render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});window.addEventListener('pagehide',persist);window.addEventListener('resize',scheduleLayout);if(window.ResizeObserver){new ResizeObserver(scheduleLayout).observe($('playDock'));new ResizeObserver(scheduleLayout).observe(document.querySelector('.bottom-tabs'))}const restoredSource=state.draftSource?{...state.draftSource}:null;draftChanged();state.draftSource=restoredSource;if(restoredSource)$('sourceStatus').textContent='入力欄に反映済みです。';showSources();applySettings();prepareText(state.text).then(()=>{rebuild();refreshFontAvailability()}).catch(()=>{$('planStatus').textContent='区切りを計算できませんでした。本文入力から再度読み込んでください。';render()});
 })();
 
 </script>
