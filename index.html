@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="速読のアトリエ">
+<meta name="theme-color" content="#f4f2ec">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="robots" content="noindex,nofollow">
+<title>速読のアトリエ — RSVP Reader</title>
+<style>
+
+:root{
+  --paper:#f4f2ec;--panel:#fffefb;--ink:#292c29;--muted:#62665d;--line:#ddded5;--accent:#ac4936;--tint:#f5e9df;
+  --reader-font:"Yu Mincho","Hiragino Mincho ProN",serif;--size:56px;--spacing:.04em;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+  --topbar-h:48px;--tabbar-h:56px;--header-scale:1;--ui-scale:1;--page-width:100%;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;background:var(--paper)}
+html,body{overscroll-behavior:none}
+body{
+  margin:0;min-height:100%;min-height:100dvh;background:var(--paper);color:var(--ink);
+  font:16px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;
+  padding:0;display:flex;flex-direction:column;
+  padding-left:var(--safe-left);padding-right:var(--safe-right);
+}
+button,input,textarea,select{font:inherit;font-size:16px}
+button,select,input[type=range],input[type=checkbox]{cursor:pointer}
+button{
+  border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:10px;padding:12px 16px;min-height:44px;transition:background .15s;
+}
+button:active{background:var(--tint)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #b78a55;outline-offset:2px}
+input,select,textarea{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:16px}
+input[type=range]{accent-color:var(--accent);padding:0;min-height:28px}
+input[type=checkbox]{accent-color:var(--accent);width:20px;height:20px;flex-shrink:0}
+h1,h2,p{margin:0}h1{font-family:serif;font-size:calc(17px * var(--header-scale,1));font-weight:600;letter-spacing:.04em}
+h2{font-size:20px;font-weight:500}small,.muted{color:var(--muted)}
+[hidden]{display:none!important}
+kbd{font:inherit;color:var(--ink)}
+
+/* Top bar */
+.top-bar{
+  position:sticky;top:0;z-index:40;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:calc(8px + var(--safe-top)) 14px 8px;
+  background:color-mix(in srgb,var(--paper) 92%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);min-height:calc(var(--topbar-h) + var(--safe-top));
+}
+.top-bar .brand{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.top-bar .mark{
+  font-family:serif;color:var(--accent);font-size:15px;border:1px solid #ccb6a7;
+  width:28px;height:28px;display:grid;place-items:center;border-radius:50%;flex-shrink:0;
+}
+.top-bar .title-wrap{min-width:0}
+.top-bar .eyebrow{font-size:9px;letter-spacing:.16em;color:var(--muted)}
+.top-bar .book-title-top{
+  font-family:var(--reader-font);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw;
+}
+.top-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.top-actions #concentrate{
+  border:0;background:transparent;color:var(--muted);padding:8px 6px;min-height:40px;
+  font-size:13px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;
+}
+.top-actions #concentrate:active{color:var(--ink);text-decoration-color:currentColor;background:transparent}
+.top-actions #focusMode{max-width:118px;padding:8px 8px;min-height:40px;font-size:13px}
+
+/* Main content */
+main{
+  flex:1;min-height:0;width:100%;max-width:100%;
+  padding:10px 14px calc(14px + var(--tabbar-h) + var(--safe-bottom));
+  overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;
+  zoom:var(--ui-scale,1);
+}
+/* Desktop width slider kept but defaulted to 100%; not shown in chrome */
+#pageWidth,#uiScale,#resetScale,#pageWidthValue,#uiScaleValue{/* may live in settings */}
+
+.section-head{display:none} /* title moved to top bar */
+#exportStatus{font-size:12px;color:var(--muted);margin:0 0 8px}
+#exportStatus:empty{display:none}
+
+/* Reader layout: stage hero, then context, then history */
+.reader-workspace{display:flex;flex-direction:column;gap:12px}
+.reader-primary{min-width:0}
+.stage{
+  height:min(42vh,320px);min-height:200px;max-height:380px;
+  display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  border-radius:12px;background:transparent;
+}
+.guide:before,.guide:after{content:"";position:absolute;left:50%;width:1px;height:14px;background:var(--accent);opacity:.6}
+.guide:before{top:12%}.guide:after{bottom:14%}
+#word{
+  font-family:var(--reader-font);font-size:var(--size);letter-spacing:var(--spacing);
+  line-height:1.4;white-space:pre-wrap;text-align:center;max-width:100%;overflow-wrap:anywhere;
+  padding:0 8px;
+}
+#word.focus{color:var(--accent)}
+.stage-label{position:absolute;bottom:8px;font-size:11px;letter-spacing:.06em;color:var(--muted);pointer-events:none}
+
+.context-card{border:1px solid var(--line);border-radius:13px;background:var(--panel);overflow:hidden}
+.context-head{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+#context{
+  height:min(28vh,220px);overflow:auto;padding:14px 16px;
+  font-family:var(--reader-font);font-size:16px;line-height:2.1;white-space:pre-wrap;overflow-wrap:anywhere;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+}
+#context span{cursor:pointer;border-radius:3px;padding:1px 0}
+#context span:active{background:var(--tint)}
+#context span.current{background:#efe0ae;color:#292c29;box-shadow:0 2px 0 #c3a451}
+
+.reading-history{
+  border:1px solid var(--line);border-radius:13px;background:var(--panel);
+  display:flex;flex-direction:column;max-height:min(32vh,260px);min-height:120px;overflow:hidden;
+}
+.history-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12px;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);flex-shrink:0;
+}
+.history-heading small{font-size:10px;display:inline;margin-left:4px}
+.history-heading button{padding:8px 12px;font-size:13px;min-height:40px;white-space:nowrap}
+#historyList{
+  flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:6px 8px 10px;overflow-anchor:none;
+}
+#historyList button{
+  display:block;width:100%;text-align:left;border:0;border-radius:6px;background:transparent;
+  font-family:var(--reader-font);font-size:15px;line-height:1.55;padding:10px 10px;min-height:44px;
+  overflow-wrap:anywhere;white-space:pre-wrap;
+}
+#historyList button:active{background:var(--tint)}
+#historyList button[aria-current=true]{background:var(--tint);color:var(--ink);box-shadow:inset 3px 0 var(--accent);font-weight:500}
+.reader-workspace.without-history .reading-history{display:none}
+
+.timeline{margin-top:14px}
+#seek{width:100%;display:block}
+.progress-meta{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--muted)}
+
+.controls{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.transport{display:flex;gap:8px;justify-content:center;align-items:center}
+.transport button{min-width:48px;min-height:48px;padding:12px 14px;font-size:16px}
+#play{min-width:132px;font-weight:600}
+.speed-control{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.speed-presets{display:flex;gap:6px;width:100%}
+.speed-presets button{flex:1;padding:10px 8px;font-size:14px;min-height:44px;white-space:nowrap}
+.speed-presets small{font-size:10px;color:inherit;opacity:.8;display:block}
+.speed-presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:white}
+.speed-control input[type=range]{flex:1;min-width:80px}
+#speedNumber{width:88px;padding:10px 8px;min-height:44px}
+
+.options{
+  display:flex;flex-direction:column;gap:12px;margin:16px 0 0;padding-top:14px;
+  border-top:1px solid var(--line);font-size:15px;
+}
+.options label{display:flex;gap:10px;align-items:center;min-height:44px}
+.options select{flex:1;min-width:0;padding:10px 12px}
+
+.shortcuts{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.8}
+.shortcuts summary{cursor:pointer;padding:8px 0;list-style:none}
+.shortcuts summary::-webkit-details-marker{display:none}
+
+/* Input / settings panels */
+.editor,.settings{
+  background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px;margin-top:4px;
+}
+.lead{margin:8px 0 16px;color:var(--muted);font-size:14px}
+.field{display:block;margin-top:14px}
+.field>span{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+#titleInput{width:100%}
+textarea{resize:vertical;width:100%;min-height:180px;line-height:1.9;padding:14px;font-family:var(--reader-font);font-size:16px}
+.editor-bottom{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-top:14px}
+.editor-buttons{display:flex;gap:10px;flex-wrap:wrap}
+.editor-buttons button{flex:1;min-width:120px}
+.settings-grid{display:grid;grid-template-columns:1fr;gap:8px}
+.setting{display:block;margin:16px 0}
+.setting>span{display:block;margin-bottom:8px;font-size:14px}
+.setting select{width:100%}
+.range-row{display:flex;align-items:center;gap:12px}
+.range-row input{flex:1;min-width:0}
+.range-row output{min-width:52px;font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted)}
+.font-preview{
+  border-radius:12px;background:var(--paper);display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;padding:22px;overflow:hidden;min-height:180px;margin-top:8px;
+}
+.font-preview strong{font:normal var(--size)/1.5 var(--reader-font);letter-spacing:var(--spacing);max-width:100%;overflow-wrap:anywhere}
+.font-preview p{font:15px/1.9 var(--reader-font);margin-top:16px}
+.help{font-size:13px;color:var(--muted);margin-top:14px;line-height:1.7}
+.help a{color:var(--accent)}
+#notice{min-height:0;color:var(--accent);font-size:13px;margin-top:10px}
+#notice:empty{display:none}
+.font-advice{font-size:13px;background:var(--tint);padding:12px;border-radius:10px;margin:10px 0}
+.font-advice p+p{margin-top:8px}
+.font-advice details{margin-top:8px}
+.font-advice a{color:var(--accent)}
+.plan-preview{display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow:auto;padding:10px 0;-webkit-overflow-scrolling:touch}
+.plan-preview button{font-family:var(--reader-font);padding:8px 10px;min-height:40px;font-size:14px}
+#planReview{margin-top:12px}summary{cursor:pointer}
+.export-help{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.export-help .export-btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.export-help button{flex:1;min-width:140px}
+.source-import{border:1px solid var(--line);border-radius:10px;padding:12px;margin:14px 0}
+.source-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.source-row input{flex:1;min-width:100%;width:100%}
+.source-row select,.source-row button{min-height:44px}
+.source-file{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.source-file button{min-height:44px}
+#sourceStatus{font-size:13px;color:var(--accent);margin-top:8px}
+#sourcePreviewText{min-height:120px;max-height:200px;font-size:15px;margin:8px 0}
+#readingSourceInfo:empty,#draftSourceInfo:empty{display:none}
+#readingSourceInfo{font-size:12px;margin-top:8px}
+.source-feedback{font-size:12px;line-height:1.6;margin-top:6px}
+.source-feedback #sourceStatus{font-size:inherit;margin:0;color:var(--muted)}
+.source-feedback #draftSourceInfo{display:inline;color:var(--muted)}
+.source-feedback #draftSourceInfo[hidden]{display:none}
+#input .editor{margin-top:0}
+#input .editor>.eyebrow,#input .editor>.lead{display:none}
+#input h2{font-size:18px}
+#textInput{height:clamp(160px,32vh,280px);min-height:160px}
+.input-help{font-size:12px;color:var(--muted);margin-top:10px}
+.desktop-tools{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.desktop-tools .width-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:10px 0;white-space:nowrap}
+.desktop-tools .width-control input{flex:1;min-width:0}
+.desktop-tools .width-control output{min-width:40px;font-variant-numeric:tabular-nums}
+#saveNote{font-size:12px;color:var(--muted)}
+
+/* Bottom tab bar */
+.bottom-tabs{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  display:flex;justify-content:space-around;align-items:stretch;
+  padding:4px 8px calc(4px + var(--safe-bottom));
+  background:color-mix(in srgb,var(--panel) 94%,transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  min-height:calc(var(--tabbar-h) + var(--safe-bottom));
+}
+.bottom-tabs button{
+  flex:1;border:0;background:transparent;border-radius:10px;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:8px 4px;min-height:48px;font-size:11px;letter-spacing:.04em;
+}
+.bottom-tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bottom-tabs button[aria-selected=true]{color:var(--accent);background:var(--tint)}
+.bottom-tabs b{display:none}
+
+/* Themes */
+body[data-theme=dark]{--paper:#202522;--panel:#2b312d;--ink:#edece3;--muted:#b0b4a9;--line:#454b43;--accent:#d88d70;--tint:#3e3930}
+body[data-theme=white]{--paper:#f7f8f9;--panel:#fff;--ink:#252a30;--muted:#606771;--line:#dde1e5;--tint:#f1e8e3}
+body[data-theme=sage]{--paper:#edf2ea;--panel:#f8fbf5;--ink:#273b30;--muted:#526452;--line:#cbd8ca;--accent:#3c7058;--tint:#dce9da}
+body[data-theme=blue]{--paper:#edf2f7;--panel:#f9fbfe;--ink:#263648;--muted:#52677d;--line:#cbd7e4;--accent:#376ba0;--tint:#dce8f5}
+body[data-theme=rose]{--paper:#f7eff0;--panel:#fff9fa;--ink:#492e38;--muted:#785561;--line:#e4ced5;--accent:#9b4868;--tint:#f0dce4}
+body[data-theme=ink]{--paper:#f4f4f4;--panel:#fff;--ink:#171717;--muted:#666;--line:#d2d2d2;--accent:#252525;--tint:#e6e6e6}
+body[data-theme=dark] button.primary,body[data-theme=dark] .speed-presets button[aria-pressed="true"]{color:var(--paper)}
+
+/* Design variants */
+body[data-design=minimal] .context-card,body[data-design=minimal] .reading-history{border-left:0;border-right:0;border-radius:0;background:transparent}
+body[data-design=minimal] .editor,body[data-design=minimal] .settings{border:0;border-radius:0;background:transparent;padding-left:0;padding-right:0}
+body[data-design=minimal] button,body[data-design=minimal] input,body[data-design=minimal] select{border-radius:6px}
+body[data-design=paper] .context-card,body[data-design=paper] .editor,body[data-design=paper] .settings,body[data-design=paper] .reading-history{box-shadow:0 3px 12px #00000008}
+body[data-design=sharp] button,body[data-design=sharp] input,body[data-design=sharp] select,body[data-design=sharp] textarea,
+body[data-design=sharp] .context-card,body[data-design=sharp] .settings,body[data-design=sharp] .editor,
+body[data-design=sharp] .font-preview,body[data-design=sharp] .reading-history,body[data-design=sharp] .bottom-tabs button{border-radius:0}
+body[data-design=sharp] .context-card{border-top:2px solid var(--accent)}
+
+/* Focus / concentrate modes */
+body.concentrate .options,body.concentrate .bottom-tabs{display:none}
+body.concentrate main{padding-bottom:calc(14px + var(--safe-bottom))}
+body.concentrate .stage{height:min(55dvh,420px);min-height:240px}
+body.concentrate .guide:before{top:15%}body.concentrate .guide:after{bottom:15%}
+body.concentrate .top-bar{display:flex}
+#status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body[data-focus=text] #contextCard:not([hidden]){display:block}
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) #read>.section-head,
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) .timeline,
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) .controls,
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) #readingSourceInfo,
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) #planReview,
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) .shortcuts,
+body:is([data-focus=text],[data-focus=history],[data-focus=display]) #exportStatus{display:none}
+body:is([data-focus=history],[data-focus=display]) .stage{height:calc(max(160px, 100dvh - var(--header-height, 64px) - var(--safe-bottom) - 24px) / var(--ui-scale,1));max-height:none}
+body[data-focus=text] .stage{height:calc(38dvh / var(--ui-scale,1))}
+body[data-focus=display] .reading-history,body[data-focus=display] #contextCard{display:none!important}
+body[data-focus=history] #contextCard{display:none!important}
+body[data-focus=history] .reading-history{max-height:min(40vh,320px)}
+
+/* Hidden desktop header export duplicates still referenced by JS */
+.sr-export{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+
+</style>
+</head>
+<body>
+<header class="top-bar" role="banner">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">読</span>
+    <div class="title-wrap">
+      <div class="eyebrow">READ AT YOUR OWN RHYTHM</div>
+      <div class="book-title-top" id="bookTitle">読書をはじめる</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="concentrate" class="focus-cycle-link" type="button" aria-label="集中表示を次の段階に切り替え。ESCキーでも切り替えられます">集中</button>
+    <select id="focusMode" aria-label="集中表示の段階">
+      <option value="normal">1 · 通常</option>
+      <option value="controls">2 · 集中（操作）</option>
+      <option value="text">3 · 表示＋本文</option>
+      <option value="history">4 · 表示＋履歴</option>
+      <option value="display">5 · 表示のみ</option>
+    </select>
+  </div>
+  <!-- Keep IDs JS expects for header export buttons (also in 設定) -->
+  <div class="sr-export" aria-hidden="true">
+    <button id="exportDisplay" tabindex="-1">表示を書き出し</button>
+    <button id="exportWithHistory" tabindex="-1">表示＋履歴を書き出し</button>
+    <h1>速読のアトリエ</h1>
+  </div>
+</header>
+
+<main>
+<section id="read" role="tabpanel" aria-labelledby="tab-read">
+  <p id="exportStatus" role="status"></p>
+  <div class="reader-workspace" id="readerWorkspace">
+    <div class="reader-primary">
+      <div class="stage guide" id="stage" tabindex="0" role="button" aria-label="タップで再生・一時停止。左右スワイプで前後へ">
+        <div id="word"></div>
+        <div class="stage-label" id="status" role="status">再生すると、ことばが流れます</div>
+      </div>
+      <div class="context-card" id="contextCard">
+        <div class="context-head"><span>本文の流れ</span><span>タップして移動</span></div>
+        <div id="context" tabindex="0" aria-label="本文。タップで読書位置を変更できます"></div>
+      </div>
+    </div>
+    <aside id="readingHistory" class="reading-history" aria-label="表示履歴">
+      <div class="history-heading">
+        <span>表示履歴 <small>最新300件</small></span>
+        <button id="historyLatest" type="button" title="履歴の末尾を表示し、追従を再開">最新へ ↓</button>
+      </div>
+      <div id="historyList" tabindex="0" aria-label="表示した語句の履歴。タップするとその位置へ戻ります。"></div>
+    </aside>
+  </div>
+  <div class="timeline">
+    <input id="seek" aria-label="読書位置" type="range" min="0" max="0" value="0">
+    <div class="progress-meta"><span id="progress">0 / 0</span><span id="remaining">残り —</span></div>
+  </div>
+  <div class="controls">
+    <div class="transport">
+      <button id="restart" title="最初に戻る" aria-label="最初に戻る">↤</button>
+      <button id="prev" title="前のまとまり" aria-label="前のまとまり">‹</button>
+      <button id="play" class="primary">▶ 再生</button>
+      <button id="stop" title="現在位置で停止">■ 停止</button>
+      <button id="next" title="次のまとまり" aria-label="次のまとまり">›</button>
+    </div>
+    <div class="speed-control">
+      <div class="speed-presets" role="group" aria-label="速度のプリセット">
+        <button type="button" data-speed="2000" aria-pressed="false">遅 <small>2000</small></button>
+        <button type="button" data-speed="6000" aria-pressed="false">普 <small>6000</small></button>
+        <button type="button" data-speed="10000" aria-pressed="false">速 <small>10000</small></button>
+      </div>
+      <label for="speed">速度</label>
+      <input id="speed" type="range" min="100" max="12000" step="50" value="600">
+      <input id="speedNumber" aria-label="速度の数値" type="number" min="100" max="12000" step="50" value="600">
+      <span class="muted">文字/分</span>
+    </div>
+  </div>
+  <div class="options">
+    <label>まとまり <select id="chunk"><option value="4">短め・約4文字</option><option value="6" selected>標準・約6文字</option><option value="10">長め・約10文字</option><option value="word">単語中心・助詞をつなぐ</option></select></label>
+    <label><input id="punctuation" type="checkbox" checked>句読点でひと息</label>
+    <label><input id="follow" type="checkbox" checked>本文を追従</label>
+    <label><input id="showContext" type="checkbox" checked>本文を表示</label>
+    <label><input id="showHistory" type="checkbox" checked>履歴を表示</label>
+  </div>
+  <p id="readingSourceInfo" class="help"></p>
+  <details id="planReview" class="help">
+    <summary><span id="planStatus" role="status">区切りを準備しています</span> · 区切りを確認</summary>
+    <p>括弧・句読点・助詞・数値を考慮して、4種類の区切りを事前計算します。文法を完全に理解する処理ではないため、文章によっては不自然な区切りが残ります。</p>
+    <div id="planPreview" class="plan-preview"></div>
+  </details>
+  <details class="shortcuts">
+    <summary>キーボード操作（外部キーボード向け）</summary>
+    <p><kbd>Space</kbd> 再生 / 一時停止　 <kbd>← →</kbd> 前後へ　 <kbd>↑ ↓</kbd> 速度　 <kbd>Esc</kbd> 集中表示を5段階で切り替え<br>画面中央を左右スワイプでも前後へ移動できます。</p>
+  </details>
+</section>
+
+<section id="input" role="tabpanel" aria-labelledby="tab-input" hidden>
+  <div class="editor">
+    <div class="eyebrow">YOUR TEXT</div>
+    <h2>読みたい文章を、ここに。</h2>
+    <p class="lead">日本語・英語の文章を貼り付けて、好きなペースで読み進めましょう。</p>
+    <details class="source-import" id="externalImport">
+      <summary><strong>外部から読み込む</strong></summary>
+      <div class="source-row">
+        <select id="sourceKind" aria-label="読み込み元"><option value="wikipedia">Wikipedia</option><option value="aozora">青空文庫</option></select>
+        <input id="sourceURL" type="url" aria-label="記事・作品のURL" placeholder="https://ja.wikipedia.org/wiki/…">
+        <button id="fetchSource">URLから取得</button>
+        <button id="cancelSource" hidden>中止</button>
+      </div>
+      <p class="help" id="sourceHelp">Wikipediaの記事URLを入力してください。取得後に本文を確認できます。</p>
+      <p class="source-feedback" role="status"><span id="sourceStatus"></span> <span id="draftSourceInfo"></span></p>
+      <div id="sourcePreview" hidden>
+        <p id="sourcePreviewTitle"></p>
+        <textarea id="sourcePreviewText" readonly aria-label="取得した本文のプレビュー"></textarea>
+        <button id="useSource" class="primary">この本文を入力欄へ</button>
+      </div>
+      <div class="source-file">
+        <input id="sourceHTMLFile" type="file" accept=".html,.htm,.xhtml,text/html,application/xhtml+xml" hidden>
+        <button id="loadSourceHTML">保存済み青空文庫HTMLを開く</button>
+        <small>URL取得が使えない場合も読み込めます。</small>
+      </div>
+    </details>
+    <label class="field"><span>タイトル（任意）</span><input id="titleInput" placeholder="文章のタイトル" maxlength="150"></label>
+    <label class="field"><span>本文</span><textarea id="textInput" placeholder="ここに文章を入力、または貼り付けてください。" spellcheck="false"></textarea></label>
+    <div class="editor-bottom">
+      <span class="muted" id="inputCount">0文字</span>
+      <div class="editor-buttons">
+        <input id="fileInput" type="file" accept=".txt,text/plain" hidden>
+        <button id="loadFile">テキストを開く</button>
+        <button class="primary" id="apply">この文章を読む →</button>
+      </div>
+    </div>
+    <p id="notice" role="status"></p>
+    <details class="input-help">
+      <summary>保存・読み込みについて</summary>
+      <p class="help">入力した本文・読書位置・設定は、このブラウザに保存されます。入力した本文は外部へ送信しません。URL取得時だけWikipediaにアクセスします。青空文庫は「保存済み青空文庫HTMLを開く」から読み込んでください（iPhoneではMac用の取得補助は使えません）。テキストファイルは UTF-8 に対応しています。</p>
+    </details>
+  </div>
+</section>
+
+<section id="font" role="tabpanel" aria-labelledby="tab-font" hidden>
+  <div class="settings">
+    <div class="eyebrow">MAKE IT COMFORTABLE</div>
+    <h2>読みやすさを、整える。</h2>
+    <p class="lead">設定は読書画面にすぐ反映されます。</p>
+    <div class="settings-grid">
+      <div>
+        <label class="setting"><span>デザイン</span>
+          <select id="design">
+            <option value="minimal">ミニマル — 枠を減らす</option>
+            <option value="paper">読書室 — 紙のカード</option>
+            <option value="sharp">シャープ — 直線と細い罫線</option>
+          </select>
+        </label>
+        <label class="setting"><span>ヘッダーの文字倍率（本文とは別）</span>
+          <div class="range-row"><input id="headerScale" aria-label="ヘッダーの文字倍率" type="range" min="100" max="180" step="5" value="100"><output id="headerScaleValue">100%</output></div>
+        </label>
+        <label class="setting"><span>フォント（書体名で選択）</span>
+          <select id="fontFamily">
+            <optgroup label="まずはここから — 推奨">
+              <option value="recommended">おすすめを自動選択（利用できる書体）</option>
+              <option value="udKyokasho">★ 教科書体：UDデジタル教科書体 N-R</option>
+              <option value="udGothic">★ 判別しやすさ：BIZ UDゴシック</option>
+              <option value="biz">★ 自然な字幅：BIZ UDPゴシック</option>
+            </optgroup>
+            <optgroup label="その他の書体">
+              <option value="mincho">ヒラギノ明朝 ProN</option>
+              <option value="yuMincho">游明朝 / Yu Mincho</option>
+              <option value="gothic">ヒラギノ角ゴ ProN</option>
+              <option value="hiraginoSans">ヒラギノ Sans</option>
+              <option value="yuGothic">游ゴシック / Yu Gothic</option>
+              <option value="meiryo">メイリオ / Meiryo</option>
+              <option value="notoSans">Noto Sans JP</option>
+              <option value="notoSerif">Noto Serif JP</option>
+              <option value="georgia">Georgia（欧文）</option>
+              <option value="helvetica">Helvetica Neue（欧文）</option>
+              <option value="mono">Menlo（等幅・欧文）</option>
+              <option value="system">システム標準</option>
+              <option value="custom">フォント名を指定…</option>
+            </optgroup>
+          </select>
+        </label>
+        <div class="font-advice">
+          <p id="fontAdvice"></p>
+          <p id="fontAvailability" role="status"></p>
+          <details>
+            <summary>推奨の理由・出典</summary>
+            <p>UDデジタル教科書体は、運筆を意識した字形と線の太さを両立する教育向け書体です。BIZ UDゴシックは判別しやすさを重視し、等幅版は文字幅をそろえて見たい場合、UDP版は自然な字幅で読みたい場合の候補です。これらを試しやすい推奨として選びました。RSVPで速く読めることを保証する順位ではありません。</p>
+            <p><a href="https://www.morisawa.co.jp/products/fonts/bizplus/lp/school/" target="_blank" rel="noopener">モリサワ：書体の特徴</a> · <a href="https://learn.microsoft.com/en-us/typography/font-list/ud-digi-kyokasho" target="_blank" rel="noopener">Microsoft：教科書体の正式名称</a> · <a href="https://en.morisawa.co.jp/about/news/6772" target="_blank" rel="noopener">モリサワ：BIZ UD</a></p>
+          </details>
+        </div>
+        <label class="setting" id="customFontField" hidden>
+          <span>インストール済みのフォント名</span>
+          <input id="customFont" placeholder="例：UD Digi Kyokasho N-R" maxlength="100" style="width:100%">
+        </label>
+        <p class="help">この端末にあるフォントを使います。未インストールの書体や対応しない文字は代替フォントで表示されます。</p>
+        <label class="setting"><span>表示文字サイズ</span>
+          <div class="range-row"><input id="fontSize" type="range" min="24" max="120" step="2" value="56"><output id="sizeValue">56px</output></div>
+        </label>
+        <label class="setting"><span>文字の間隔</span>
+          <div class="range-row"><input id="letterSpacing" type="range" min="0" max="20" value="4"><output id="spacingValue">0.04em</output></div>
+        </label>
+        <label class="setting"><span>配色</span>
+          <select id="theme">
+            <option value="paper">紙の色</option>
+            <option value="white">白</option>
+            <option value="dark">夜 — チャコール</option>
+            <option value="sage">セージ — 緑</option>
+            <option value="blue">ミスト — 青</option>
+            <option value="rose">ローズ — ピンク</option>
+            <option value="ink">墨 — モノクロ</option>
+          </select>
+        </label>
+        <label class="setting"><input id="guide" type="checkbox" checked> 視線のガイドを表示</label>
+        <label class="setting"><input id="accentWord" type="checkbox"> 表示する文字をアクセント色に</label>
+
+        <details class="desktop-tools">
+          <summary>画面の幅・表示倍率（詳細）</summary>
+          <label class="width-control" title="画面幅の40〜100%">幅 <input id="pageWidth" aria-label="ページの幅" type="range" min="40" max="100" step="1" value="100"><output id="pageWidthValue">100%</output></label>
+          <label class="width-control" title="本文・ボタン・設定画面をまとめて拡大縮小">表示倍率 <input id="uiScale" aria-label="表示倍率" type="range" min="50" max="200" step="5" value="100"><output id="uiScaleValue">100%</output></label>
+          <button id="resetScale" class="scale-reset" type="button" title="表示倍率を100%に戻す">100%に戻す</button>
+          <p class="help">iPhoneでは通常どちらも100%のままで問題ありません。</p>
+        </details>
+        <p class="help" id="saveNote">このブラウザに自動保存</p>
+      </div>
+      <div class="font-preview">
+        <span class="eyebrow">PREVIEW</span>
+        <strong id="fontPreview">ことばを<br>ひとつずつ。</strong>
+        <p>自分に合った速さで、<br>文章のリズムを見つける。</p>
+      </div>
+    </div>
+    <div class="export-help">
+      <div class="export-btns">
+        <button id="exportDisplaySettings" type="button">表示を書き出し</button>
+        <button id="exportWithHistorySettings" type="button">表示＋履歴を書き出し</button>
+      </div>
+      <p class="help">中央のRSVP表示だけを保存します。現在の本文・区切り・速度・読書位置・文字・配色を引き継ぎ、停止した状態で開きます。クリックまたはSpaceで再生・一時停止、← →で前後へ移動できます。デザインは書き出したHTML冒頭のCSSで編集できます。フォント自体は同梱されません。</p>
+    </div>
+    <p class="help">「文字/分」は本文の文字数を基準にした速度です。速度は100〜12,000文字/分で設定できます。非常に短い表示間隔では端末や画面の更新速度によって実際の速度が制限されます。句読点の間を有効にすると、実際の読書時間は少し長くなります。日本語はブラウザの単語分割をもとに複数の区切り方を比較し、不自然な切れ目が少ない組合せを計算します。括弧や単位の保護を優先するため、指定文字数を超えることがあります。極端に長いURLなどは、表示が欠けないよう文字のまとまりを保って分割します。</p>
+  </div>
+</section>
+</main>
+
+<nav class="bottom-tabs tabs" role="tablist" aria-label="アプリの画面">
+  <button role="tab" id="tab-read" aria-controls="read" aria-selected="true" data-tab="read">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v14H4zM13 5h7v14h-7"/><path d="M8.5 8.5h0M15.5 8.5h0"/></svg>
+    読む
+  </button>
+  <button role="tab" id="tab-input" aria-controls="input" aria-selected="false" tabindex="-1" data-tab="input">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 17l9.5-9.5a2.1 2.1 0 0 1 3 3L10 20H7z"/></svg>
+    入力
+  </button>
+  <button role="tab" id="tab-font" aria-controls="font" aria-selected="false" tabindex="-1" data-tab="font">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4l1.4-1.4M17 7l1.4-1.4"/></svg>
+    設定
+  </button>
+</nav>
+
+<script id="rsvp-sources">
+const RSVPSource = (()=>{
+  function normalize(value,kind){
+    let u;try{u=new URL(value.trim())}catch(e){throw Error('記事または作品のURLを入力してください。')}
+    if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port)throw Error('通常のhttpsのURLを入力してください。');
+    if(kind==='wikipedia'){
+      const match=u.hostname.match(/^([a-z][a-z0-9-]*)(?:\.m)?\.wikipedia\.org$/);
+      if(!match)throw Error('Wikipediaの記事URLを入力してください。');
+      const title=u.pathname.startsWith('/wiki/')?decodeURIComponent(u.pathname.slice(6)):u.pathname==='/w/index.php'?u.searchParams.get('title'):null;
+      if(!title)throw Error('Wikipediaの記事ページのURLを入力してください。');
+      return {kind,host:match[1]+'.wikipedia.org',title,url:'https://'+match[1]+'.wikipedia.org/wiki/'+encodeURIComponent(title)};
+    }
+    if(!['www.aozora.gr.jp','aozora.gr.jp'].includes(u.hostname)||!/^\/cards\/\d+\/(?:card\d+\.html|files\/[\w.-]+\.html?)$/.test(u.pathname))throw Error('青空文庫の図書カードまたはXHTML本文のURLを入力してください。');
+    return {kind,url:'https://www.aozora.gr.jp'+u.pathname};
+  }
+  function parseHTML(html){const template=document.createElement('template');template.innerHTML=html;return template.content;}
+  function textOf(root){
+    const copy=root.cloneNode(true);
+    copy.querySelectorAll('script,style,iframe,object,embed,link,meta,rt,rp,.reference,.mw-editsection,.noprint,.navbox,.infobox,.sidebar,.metadata,.reflist,.references,table,figure,.toc,.hatnote,.bibliographical_information,.bibliografical_information,.notation_notes').forEach(n=>n.remove());
+    copy.querySelectorAll('img').forEach(n=>n.replaceWith(document.createTextNode(n.classList.contains('gaiji')?(n.getAttribute('alt')||'［外字］'):'')));
+    const blocks=new Set(['P','DIV','SECTION','H1','H2','H3','H4','H5','H6','LI','BLOCKQUOTE','PRE','DL','DT','DD']);
+    function walk(n){if(n.nodeType===3)return n.textContent.replace(/[\t\r\n]+/g,' ');if(n.nodeType!==1&&n.nodeType!==11)return '';if(n.nodeName==='BR')return '\n';const value=[...n.childNodes].map(walk).join('');return blocks.has(n.nodeName)?'\n'+value+'\n':value}
+    return walk(copy).replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  }
+  function aozora(html,url){
+    const doc=parseHTML(html),main=doc.querySelector('.main_text');
+    if(!main){const link=[...doc.querySelectorAll('a[href]')].map(a=>{try{return new URL(a.getAttribute('href'),url).href}catch(e){return ''}}).find(h=>/\/files\/[^/]+\.html?$/.test(h));if(link)return {next:normalize(link,'aozora').url};throw Error('作品本文を見つけられません。XHTML版のURLを指定してください。')}
+    const title=doc.querySelector('.title')?.textContent.trim()||doc.querySelector('title')?.textContent.trim()||'青空文庫の作品';
+    const author=doc.querySelector('.author')?.textContent.trim()||'';
+    return {title:author?title+' — '+author:title,text:textOf(main),source:{kind:'aozora',title,author,url,notice:'青空文庫のXHTML本文から、ルビの読み・注記欄・底本情報を除いて取り込みました。外字は代替表記になる場合があります。',retrieved:new Date().toISOString()}};
+  }
+  async function request(url,signal){
+    const response=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('取得に失敗しました（HTTP '+response.status+'）。');
+    const data=await response.json();if(data.error)throw Error(typeof data.error==='string'?data.error:data.error.info||'記事を取得できませんでした。');return data;
+  }
+  async function load(value,kind,signal){
+    const target=normalize(value,kind);
+    if(kind==='wikipedia'){
+      const api=new URL('https://'+target.host+'/w/api.php');api.search=new URLSearchParams({action:'parse',format:'json',formatversion:'2',page:target.title,prop:'text|displaytitle|revid',redirects:'1',origin:'*'});
+      const data=await request(api.href,signal);if(!data.parse?.text)throw Error('記事の本文が見つかりませんでした。');
+      const parsed=data.parse,doc=parseHTML(parsed.text),main=doc.querySelector('.mw-parser-output')||doc;
+      const title=parsed.title||textOf(parseHTML(parsed.displaytitle||target.title));
+      const url='https://'+target.host+'/wiki/'+encodeURIComponent(title.replace(/ /g,'_'));
+      return {title,text:textOf(main),source:{kind,title,url,revision:parsed.revid,history:'https://'+target.host+'/w/index.php?title='+encodeURIComponent(title)+'&action=history',notice:'Wikipedia記事の本文を抽出しました。表・画像・脚注などは省略しています。再利用時は記事の利用条件と履歴を確認してください。',retrieved:new Date().toISOString()}};
+    }
+    let url=target.url;
+    for(let step=0;step<2;step++){
+      let data;try{data=await request('http://127.0.0.1:8766/api/aozora?'+new URLSearchParams({url}),signal)}catch(e){if(e.name==='AbortError')throw e;if(e instanceof TypeError)throw Error('青空文庫のURL取得はこの端末では使えません。「保存済み青空文庫HTMLを開く」からXHTML本文を読み込んでください。');throw e}
+      const result=aozora(data.html,data.url);if(result.next){url=result.next;continue}return result;
+    }
+    throw Error('本文を見つけられません。作品のXHTML本文URLを指定してください。');
+  }
+  function decodeFile(buffer){const bytes=new Uint8Array(buffer),prefix=new TextDecoder('ascii').decode(bytes.slice(0,4096));const charset=/charset\s*=\s*["']?([\w-]+)/i.exec(prefix)?.[1];try{return new TextDecoder(charset||'utf-8',{fatal:true}).decode(bytes)}catch(e){return new TextDecoder('shift_jis',{fatal:true}).decode(bytes)}}
+  return {normalize,load,aozora,textOf,parseHTML,decodeFile};
+})();
+
+</script>
+<script id="rsvp-alignment">
+// Center the readable core; edge punctuation remains visible but contributes no weight.
+function alignRSVPWord(element) {
+  element.style.transform = '';
+  const node = element.firstChild;
+  if (!node || node.nodeType !== 3) return;
+  const text = node.textContent;
+  const start = (text.match(/^[\p{P}\s]+/u) || [''])[0].length;
+  const end = text.length - (text.match(/[\p{P}\s]+$/u) || [''])[0].length;
+  if (end <= start) return; // Punctuation-only chunks keep their ordinary center.
+  const range = document.createRange();
+  range.setStart(node, start); range.setEnd(node, end);
+  const whole = document.createRange();
+  whole.selectNodeContents(element);
+  const parent = element.parentElement;
+  const style = getComputedStyle(parent);
+  const scale = parent.offsetWidth ? parent.getBoundingClientRect().width / parent.offsetWidth : 1;
+  const available = (parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * scale;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const box = element.getBoundingClientRect(), core = range.getBoundingClientRect();
+    if (!box.width) return;
+    const size = parseFloat(getComputedStyle(element).fontSize);
+    if (whole.getClientRects().length !== 1 && size > 12) {
+      element.style.fontSize = (size - 2) + 'px';
+      continue;
+    }
+    if (range.getClientRects().length !== 1) return;
+    const shift = box.left + box.width / 2 - (core.left + core.width / 2);
+    // Reserve room for the excluded punctuation too, so it does not get clipped.
+    if (box.width + Math.abs(shift) * 2 > available && size > 12) {
+      element.style.fontSize = (size - 2) + 'px';
+      continue;
+    }
+    element.style.transform = 'translateX(' + (shift / scale) + 'px)';
+    return;
+  }
+}
+
+</script>
+<script id="rsvp-export">
+// Embedded in the single-file app. No external assets are required by the export.
+function makeRSVPDisplayHTML(snapshot) {
+  const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const css=value=>String(value).replace(/</g,'\\3c ').replace(/>/g,'\\3e ');
+  const data=JSON.stringify(snapshot).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+  return `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHTML(snapshot.title)} — RSVP表示</title>
+<style>
+/* デザインの調整は、まずこのブロックを書き換えてください。
+   レイアウト：#display、文字：#word、視線ガイド：.guide
+   使用するフォントは閲覧する端末にも必要です。 */
+:root {
+  --background: ${css(snapshot.background)};
+  --foreground: ${css(snapshot.foreground)};
+  --accent: ${css(snapshot.accent)};
+  --reader-font: ${css(snapshot.font)};
+  --font-size: ${snapshot.fontSize}px;
+  --letter-spacing: ${snapshot.letterSpacing}em;
+  --display-width: max(min(100%, 360px), ${snapshot.pageWidth||100}%);
+  --display-height: 100dvh;
+  --display-padding: 24px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--background); color: var(--foreground); }
+body { min-height: 100vh; display: grid; place-items: center; }
+#display {
+  width: 100%; height: 100vh; height: var(--display-height);
+  padding: var(--display-padding); display: grid; place-items: center;
+  position: relative; overflow: hidden; cursor: pointer; outline-offset: -4px;
+  -webkit-tap-highlight-color: transparent;
+}
+#display:focus-visible { outline: 1px solid var(--accent); }
+#word {
+  margin: 0; max-width: 100%; text-align: center;
+  font-family: var(--reader-font); font-size: var(--font-size);
+  font-weight: 400; line-height: 1.4; letter-spacing: var(--letter-spacing);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.guide { position: absolute; left: 50%; width: 1px; height: 14px; background: var(--accent); opacity: .6; pointer-events: none; }
+.guide.before { top: calc(50% - var(--font-size) * .8 - 28px); }
+.guide.after { bottom: calc(50% - var(--font-size) * .8 - 28px); }
+#export-shell {width:var(--display-width);display:grid;grid-template-columns:minmax(0,1fr);}
+#export-shell.with-history {grid-template-columns:minmax(0,1fr) minmax(100px,22%);}
+#export-history {height:100vh;height:100dvh;display:flex;flex-direction:column;min-width:0;padding:14px 10px;border-left:1px solid var(--accent);font:14px/1.6 var(--reader-font);}
+.history-head {display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:12px;}
+#export-history-list {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;}
+#export-history button {cursor:pointer;color:var(--foreground);font:inherit;border:0;background:transparent;}
+#export-history-list button {display:block;width:100%;text-align:left;padding:7px;overflow-wrap:anywhere;}
+#export-history-list button[aria-current=true] {background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:inset 3px 0 var(--accent);}
+@media(max-width:500px){#export-history{padding:8px 4px}.history-head{flex-wrap:wrap}#display{padding:12px}}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<!-- クリック / Space / Enter：再生・一時停止、← →：前後、Home：先頭。
+     書き出し時の位置で停止して開きます。ヘッダー・設定・外部通信はありません。
+     下のJSONの speed（文字/分）、punctuation、index を編集できます。 -->
+<div id="export-shell" class="${snapshot.includeHistory?'with-history':''}"><main id="display" tabindex="0" role="button" aria-label="クリック、SpaceまたはEnterで再生・一時停止。左右キーで前後、Homeで先頭へ。" aria-pressed="false" title="クリック / Space：再生・一時停止　← →：前後　Home：先頭">
+  <span class="guide before" ${snapshot.guide?'':'hidden'} aria-hidden="true"></span>
+  <p id="word"></p>
+  <span class="guide after" ${snapshot.guide?'':'hidden'} aria-hidden="true"></span>
+</main>
+${snapshot.includeHistory?'<aside id="export-history" aria-label="表示履歴"><div class="history-head"><span>表示履歴</span><button id="export-history-latest">最新へ ↓</button></div><div id="export-history-list" tabindex="0" aria-label="表示した順の履歴。クリックしてその位置へ移動"></div></aside>':''}</div>
+<script type="application/json" id="reader-data">${data}<\/script>
+<script>
+${alignRSVPWord.toString()}
+(()=>{'use strict';
+const data=JSON.parse(document.getElementById('reader-data').textContent);
+const display=document.getElementById('display'),word=document.getElementById('word');
+const chunks=data.chunks;let index=Math.max(0,Math.min(chunks.length-1,data.index||0)),playing=false,ended=false,timer=null;
+function fit(){word.style.fontSize='';let size=parseFloat(getComputedStyle(word).fontSize);const style=getComputedStyle(display),width=display.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight),height=display.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);while((word.scrollWidth>width||word.scrollHeight>height)&&size>12){size-=2;word.style.fontSize=size+'px'}alignRSVPWord(word)}
+const history=document.getElementById('export-history-list');let lastHistory=-1,followHistory=true;
+function addHistory(i){if(!history||!chunks[i])return;history.lastElementChild?.removeAttribute('aria-current');const button=document.createElement('button');button.textContent=chunks[i].text.trim();button.dataset.index=i;button.setAttribute('aria-current','true');history.append(button);if(history.children.length>300)history.firstElementChild.remove();if(followHistory)history.scrollTop=history.scrollHeight;lastHistory=i;}
+if(history){for(const i of (data.history||[]).slice(-300))addHistory(i);history.addEventListener('scroll',()=>{followHistory=history.scrollHeight-history.scrollTop-history.clientHeight<20});history.onclick=e=>{const button=e.target.closest('[data-index]');if(button)move(Number(button.dataset.index))};document.getElementById('export-history-latest').onclick=()=>{followHistory=true;history.scrollTop=history.scrollHeight};}
+function render(){if(lastHistory!==index)addHistory(index);word.textContent=chunks[index]?.text.trim()||'';display.setAttribute('aria-pressed',String(playing));fit()}
+function stop(){clearTimeout(timer);timer=null;playing=false;render()}
+function schedule(){const c=chunks[index];const delay=Math.max(8,c.chars*60000/data.speed)*(data.punctuation?c.pause:1);timer=setTimeout(()=>{if(!playing)return;if(index===chunks.length-1){ended=true;stop();return}index++;render();schedule()},delay)}
+function toggle(){if(!chunks.length)return;if(playing){stop();return}if(ended){index=0;ended=false}playing=true;render();schedule()}
+function move(next){stop();ended=false;index=Math.max(0,Math.min(chunks.length-1,next));render()}
+display.addEventListener('click',toggle);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing){e.preventDefault();stop();return}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target.closest('button'))return;if(e.code==='Space'||e.key==='Enter'){e.preventDefault();toggle()}else if(e.key==='ArrowLeft'){e.preventDefault();move(index-1)}else if(e.key==='ArrowRight'){e.preventDefault();move(index+1)}else if(e.key==='Home'){e.preventDefault();move(0)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});window.addEventListener('resize',fit);render();
+})();
+<\/script>
+</body>
+</html>`;
+}
+
+</script>
+<script id="rsvp-planner">
+// This pure function is also embedded in the standalone HTML and run in a Worker.
+function planRSVP(text) {
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', {granularity:'word'}) : null;
+  const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', {granularity:'grapheme'}) : null;
+  // BEGIN GENERATED GRAPHEME FALLBACK (build-rsvp-graphemes.cjs)
+  /* Unicode 17.0 data; https://unicode.org/reports/tr29/ .
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2026 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+
+  */
+  function* clusters(value) {
+    if (graphemes) { yield* graphemes.segment(value); return; }
+    const data={"gcb":[0,9,3,10,10,2,11,12,3,13,13,1,14,31,3,127,159,3,173,173,3,768,879,4,1155,1161,4,1425,1469,4,1471,1471,4,1473,1474,4,1476,1477,4,1479,1479,4,1536,1541,7,1552,1562,4,1564,1564,3,1611,1631,4,1648,1648,4,1750,1756,4,1757,1757,7,1759,1764,4,1767,1768,4,1770,1773,4,1807,1807,7,1809,1809,4,1840,1866,4,1958,1968,4,2027,2035,4,2045,2045,4,2070,2073,4,2075,2083,4,2085,2087,4,2089,2093,4,2137,2139,4,2192,2193,7,2199,2207,4,2250,2273,4,2274,2274,7,2275,2306,4,2307,2307,8,2362,2362,4,2363,2363,8,2364,2364,4,2366,2368,8,2369,2376,4,2377,2380,8,2381,2381,4,2382,2383,8,2385,2391,4,2402,2403,4,2433,2433,4,2434,2435,8,2492,2492,4,2494,2494,4,2495,2496,8,2497,2500,4,2503,2504,8,2507,2508,8,2509,2509,4,2519,2519,4,2530,2531,4,2558,2558,4,2561,2562,4,2563,2563,8,2620,2620,4,2622,2624,8,2625,2626,4,2631,2632,4,2635,2637,4,2641,2641,4,2672,2673,4,2677,2677,4,2689,2690,4,2691,2691,8,2748,2748,4,2750,2752,8,2753,2757,4,2759,2760,4,2761,2761,8,2763,2764,8,2765,2765,4,2786,2787,4,2810,2815,4,2817,2817,4,2818,2819,8,2876,2876,4,2878,2879,4,2880,2880,8,2881,2884,4,2887,2888,8,2891,2892,8,2893,2893,4,2901,2903,4,2914,2915,4,2946,2946,4,3006,3006,4,3007,3007,8,3008,3008,4,3009,3010,8,3014,3016,8,3018,3020,8,3021,3021,4,3031,3031,4,3072,3072,4,3073,3075,8,3076,3076,4,3132,3132,4,3134,3136,4,3137,3140,8,3142,3144,4,3146,3149,4,3157,3158,4,3170,3171,4,3201,3201,4,3202,3203,8,3260,3260,4,3262,3262,8,3263,3264,4,3265,3265,8,3266,3266,4,3267,3268,8,3270,3272,4,3274,3277,4,3285,3286,4,3298,3299,4,3315,3315,8,3328,3329,4,3330,3331,8,3387,3388,4,3390,3390,4,3391,3392,8,3393,3396,4,3398,3400,8,3402,3404,8,3405,3405,4,3406,3406,7,3415,3415,4,3426,3427,4,3457,3457,4,3458,3459,8,3530,3530,4,3535,3535,4,3536,3537,8,3538,3540,4,3542,3542,4,3544,3550,8,3551,3551,4,3570,3571,8,3633,3633,4,3635,3635,8,3636,3642,4,3655,3662,4,3761,3761,4,3763,3763,8,3764,3772,4,3784,3790,4,3864,3865,4,3893,3893,4,3895,3895,4,3897,3897,4,3902,3903,8,3953,3966,4,3967,3967,8,3968,3972,4,3974,3975,4,3981,3991,4,3993,4028,4,4038,4038,4,4141,4144,4,4145,4145,8,4146,4151,4,4153,4154,4,4155,4156,8,4157,4158,4,4182,4183,8,4184,4185,4,4190,4192,4,4209,4212,4,4226,4226,4,4228,4228,8,4229,4230,4,4237,4237,4,4253,4253,4,4352,4447,9,4448,4519,10,4520,4607,11,4957,4959,4,5906,5909,4,5938,5940,4,5970,5971,4,6002,6003,4,6068,6069,4,6070,6070,8,6071,6077,4,6078,6085,8,6086,6086,4,6087,6088,8,6089,6099,4,6109,6109,4,6155,6157,4,6158,6158,3,6159,6159,4,6277,6278,4,6313,6313,4,6432,6434,4,6435,6438,8,6439,6440,4,6441,6443,8,6448,6449,8,6450,6450,4,6451,6456,8,6457,6459,4,6679,6680,4,6681,6682,8,6683,6683,4,6741,6741,8,6742,6742,4,6743,6743,8,6744,6750,4,6752,6752,4,6754,6754,4,6757,6764,4,6765,6770,8,6771,6780,4,6783,6783,4,6832,6877,4,6880,6891,4,6912,6915,4,6916,6916,8,6964,6973,4,6974,6977,8,6978,6980,4,7019,7027,4,7040,7041,4,7042,7042,8,7073,7073,8,7074,7077,4,7078,7079,8,7080,7085,4,7142,7142,4,7143,7143,8,7144,7145,4,7146,7148,8,7149,7149,4,7150,7150,8,7151,7155,4,7204,7211,8,7212,7219,4,7220,7221,8,7222,7223,4,7376,7378,4,7380,7392,4,7393,7393,8,7394,7400,4,7405,7405,4,7412,7412,4,7415,7415,8,7416,7417,4,7616,7679,4,8203,8203,3,8204,8204,4,8205,8205,5,8206,8207,3,8232,8238,3,8288,8303,3,8400,8432,4,11503,11505,4,11647,11647,4,11744,11775,4,12330,12335,4,12441,12442,4,42607,42610,4,42612,42621,4,42654,42655,4,42736,42737,4,43010,43010,4,43014,43014,4,43019,43019,4,43043,43044,8,43045,43046,4,43047,43047,8,43052,43052,4,43136,43137,8,43188,43203,8,43204,43205,4,43232,43249,4,43263,43263,4,43302,43309,4,43335,43345,4,43346,43346,8,43347,43347,4,43360,43388,9,43392,43394,4,43395,43395,8,43443,43443,4,43444,43445,8,43446,43449,4,43450,43451,8,43452,43453,4,43454,43455,8,43456,43456,4,43493,43493,4,43561,43566,4,43567,43568,8,43569,43570,4,43571,43572,8,43573,43574,4,43587,43587,4,43596,43596,4,43597,43597,8,43644,43644,4,43696,43696,4,43698,43700,4,43703,43704,4,43710,43711,4,43713,43713,4,43755,43755,8,43756,43757,4,43758,43759,8,43765,43765,8,43766,43766,4,44003,44004,8,44005,44005,4,44006,44007,8,44008,44008,4,44009,44010,8,44012,44012,8,44013,44013,4,55216,55238,10,55243,55291,11,64286,64286,4,65024,65039,4,65056,65071,4,65279,65279,3,65438,65439,4,65520,65531,3,66045,66045,4,66272,66272,4,66422,66426,4,68097,68099,4,68101,68102,4,68108,68111,4,68152,68154,4,68159,68159,4,68325,68326,4,68900,68903,4,68969,68973,4,69291,69292,4,69370,69375,4,69446,69456,4,69506,69509,4,69632,69632,8,69633,69633,4,69634,69634,8,69688,69702,4,69744,69744,4,69747,69748,4,69759,69761,4,69762,69762,8,69808,69810,8,69811,69814,4,69815,69816,8,69817,69818,4,69821,69821,7,69826,69826,4,69837,69837,7,69888,69890,4,69927,69931,4,69932,69932,8,69933,69940,4,69957,69958,8,70003,70003,4,70016,70017,4,70018,70018,8,70067,70069,8,70070,70078,4,70079,70079,8,70080,70080,4,70082,70083,7,70089,70092,4,70094,70094,8,70095,70095,4,70188,70190,8,70191,70193,4,70194,70195,8,70196,70199,4,70206,70206,4,70209,70209,4,70367,70367,4,70368,70370,8,70371,70378,4,70400,70401,4,70402,70403,8,70459,70460,4,70462,70462,4,70463,70463,8,70464,70464,4,70465,70468,8,70471,70472,8,70475,70476,8,70477,70477,4,70487,70487,4,70498,70499,8,70502,70508,4,70512,70516,4,70584,70584,4,70585,70586,8,70587,70592,4,70594,70594,4,70597,70597,4,70599,70601,4,70602,70602,8,70604,70605,8,70606,70608,4,70609,70609,7,70610,70610,4,70625,70626,4,70709,70711,8,70712,70719,4,70720,70721,8,70722,70724,4,70725,70725,8,70726,70726,4,70750,70750,4,70832,70832,4,70833,70834,8,70835,70840,4,70841,70841,8,70842,70842,4,70843,70844,8,70845,70845,4,70846,70846,8,70847,70848,4,70849,70849,8,70850,70851,4,71087,71087,4,71088,71089,8,71090,71093,4,71096,71099,8,71100,71101,4,71102,71102,8,71103,71104,4,71132,71133,4,71216,71218,8,71219,71226,4,71227,71228,8,71229,71229,4,71230,71230,8,71231,71232,4,71339,71339,4,71340,71340,8,71341,71341,4,71342,71343,8,71344,71351,4,71453,71453,4,71454,71454,8,71455,71455,4,71458,71461,4,71462,71462,8,71463,71467,4,71724,71726,8,71727,71735,4,71736,71736,8,71737,71738,4,71984,71984,4,71985,71989,8,71991,71992,8,71995,71998,4,71999,71999,7,72000,72000,8,72001,72001,7,72002,72002,8,72003,72003,4,72145,72147,8,72148,72151,4,72154,72155,4,72156,72159,8,72160,72160,4,72164,72164,8,72193,72202,4,72243,72248,4,72249,72249,8,72251,72254,4,72263,72263,4,72273,72278,4,72279,72280,8,72281,72283,4,72324,72329,7,72330,72342,4,72343,72343,8,72344,72345,4,72544,72544,4,72545,72545,8,72546,72548,4,72549,72549,8,72550,72550,4,72551,72551,8,72751,72751,8,72752,72758,4,72760,72765,4,72766,72766,8,72767,72767,4,72850,72871,4,72873,72873,8,72874,72880,4,72881,72881,8,72882,72883,4,72884,72884,8,72885,72886,4,73009,73014,4,73018,73018,4,73020,73021,4,73023,73029,4,73030,73030,7,73031,73031,4,73098,73102,8,73104,73105,4,73107,73108,8,73109,73109,4,73110,73110,8,73111,73111,4,73459,73460,4,73461,73462,8,73472,73473,4,73474,73474,7,73475,73475,8,73524,73525,8,73526,73530,4,73534,73535,8,73536,73538,4,73562,73562,4,78896,78911,3,78912,78912,4,78919,78933,4,90398,90409,4,90410,90412,8,90413,90415,4,92912,92916,4,92976,92982,4,93539,93539,10,93543,93546,10,94031,94031,4,94033,94087,8,94095,94098,4,94180,94180,4,94192,94193,4,113821,113822,4,113824,113827,3,118528,118573,4,118576,118598,4,119141,119145,4,119149,119154,4,119155,119162,3,119163,119170,4,119173,119179,4,119210,119213,4,119362,119364,4,121344,121398,4,121403,121452,4,121461,121461,4,121476,121476,4,121499,121503,4,121505,121519,4,122880,122886,4,122888,122904,4,122907,122913,4,122915,122916,4,122918,122922,4,123023,123023,4,123184,123190,4,123566,123566,4,123628,123631,4,124140,124143,4,124398,124399,4,124643,124643,4,124646,124646,4,124654,124655,4,124661,124661,4,125136,125142,4,125252,125258,4,127462,127487,6,127995,127999,4,917504,917535,3,917536,917631,4,917632,917759,3,917760,917999,4,918000,921599,3],"ep":[169,169,1,174,174,1,8252,8252,1,8265,8265,1,8482,8482,1,8505,8505,1,8596,8601,1,8617,8618,1,8986,8987,1,9000,9000,1,9167,9167,1,9193,9203,1,9208,9210,1,9410,9410,1,9642,9643,1,9654,9654,1,9664,9664,1,9723,9726,1,9728,9732,1,9742,9742,1,9745,9745,1,9748,9749,1,9752,9752,1,9757,9757,1,9760,9760,1,9762,9763,1,9766,9766,1,9770,9770,1,9774,9775,1,9784,9786,1,9792,9792,1,9794,9794,1,9800,9811,1,9823,9824,1,9827,9827,1,9829,9830,1,9832,9832,1,9851,9851,1,9854,9855,1,9874,9879,1,9881,9881,1,9883,9884,1,9888,9889,1,9895,9895,1,9898,9899,1,9904,9905,1,9917,9918,1,9924,9925,1,9928,9928,1,9934,9935,1,9937,9937,1,9939,9940,1,9961,9962,1,9968,9973,1,9975,9978,1,9981,9981,1,9986,9986,1,9989,9989,1,9992,9997,1,9999,9999,1,10002,10002,1,10004,10004,1,10006,10006,1,10013,10013,1,10017,10017,1,10024,10024,1,10035,10036,1,10052,10052,1,10055,10055,1,10060,10060,1,10062,10062,1,10067,10069,1,10071,10071,1,10083,10084,1,10133,10135,1,10145,10145,1,10160,10160,1,10175,10175,1,10548,10549,1,11013,11015,1,11035,11036,1,11088,11088,1,11093,11093,1,12336,12336,1,12349,12349,1,12951,12951,1,12953,12953,1,126980,126980,1,127020,127023,1,127124,127135,1,127151,127152,1,127168,127168,1,127183,127184,1,127222,127231,1,127344,127345,1,127358,127359,1,127374,127374,1,127377,127386,1,127406,127461,1,127489,127503,1,127514,127514,1,127535,127535,1,127538,127546,1,127548,127551,1,127561,127583,1,127590,127777,1,127780,127891,1,127894,127895,1,127897,127899,1,127902,127984,1,127987,127989,1,127991,127994,1,128000,128253,1,128255,128317,1,128329,128334,1,128336,128359,1,128367,128368,1,128371,128378,1,128391,128391,1,128394,128397,1,128400,128400,1,128405,128406,1,128420,128421,1,128424,128424,1,128433,128434,1,128444,128444,1,128450,128452,1,128465,128467,1,128476,128478,1,128481,128481,1,128483,128483,1,128488,128488,1,128495,128495,1,128499,128499,1,128506,128591,1,128640,128709,1,128715,128722,1,128725,128741,1,128745,128745,1,128747,128752,1,128755,128767,1,128986,129023,1,129036,129039,1,129096,129103,1,129114,129119,1,129160,129167,1,129198,129199,1,129212,129215,1,129218,129231,1,129241,129279,1,129292,129338,1,129340,129349,1,129351,129535,1,129624,129631,1,129646,129791,1,130048,131069,1],"incb":[768,879,1,1155,1161,1,1425,1469,1,1471,1471,1,1473,1474,1,1476,1477,1,1479,1479,1,1552,1562,1,1611,1631,1,1648,1648,1,1750,1756,1,1759,1764,1,1767,1768,1,1770,1773,1,1809,1809,1,1840,1866,1,1958,1968,1,2027,2035,1,2045,2045,1,2070,2073,1,2075,2083,1,2085,2087,1,2089,2093,1,2137,2139,1,2199,2207,1,2250,2273,1,2275,2306,1,2325,2361,3,2362,2362,1,2364,2364,1,2369,2376,1,2381,2381,2,2385,2391,1,2392,2399,3,2402,2403,1,2424,2431,3,2433,2433,1,2453,2472,3,2474,2480,3,2482,2482,3,2486,2489,3,2492,2492,1,2494,2494,1,2497,2500,1,2509,2509,2,2519,2519,1,2524,2525,3,2527,2527,3,2530,2531,1,2544,2545,3,2558,2558,1,2561,2562,1,2620,2620,1,2625,2626,1,2631,2632,1,2635,2637,1,2641,2641,1,2672,2673,1,2677,2677,1,2689,2690,1,2709,2728,3,2730,2736,3,2738,2739,3,2741,2745,3,2748,2748,1,2753,2757,1,2759,2760,1,2765,2765,2,2786,2787,1,2809,2809,3,2810,2815,1,2817,2817,1,2837,2856,3,2858,2864,3,2866,2867,3,2869,2873,3,2876,2876,1,2878,2879,1,2881,2884,1,2893,2893,2,2901,2903,1,2908,2909,3,2911,2911,3,2914,2915,1,2929,2929,3,2946,2946,1,3006,3006,1,3008,3008,1,3021,3021,1,3031,3031,1,3072,3072,1,3076,3076,1,3093,3112,3,3114,3129,3,3132,3132,1,3134,3136,1,3142,3144,1,3146,3148,1,3149,3149,2,3157,3158,1,3160,3162,3,3170,3171,1,3201,3201,1,3260,3260,1,3263,3264,1,3266,3266,1,3270,3272,1,3274,3277,1,3285,3286,1,3298,3299,1,3328,3329,1,3349,3386,3,3387,3388,1,3390,3390,1,3393,3396,1,3405,3405,2,3415,3415,1,3426,3427,1,3457,3457,1,3530,3530,1,3535,3535,1,3538,3540,1,3542,3542,1,3551,3551,1,3633,3633,1,3636,3642,1,3655,3662,1,3761,3761,1,3764,3772,1,3784,3790,1,3864,3865,1,3893,3893,1,3895,3895,1,3897,3897,1,3953,3966,1,3968,3972,1,3974,3975,1,3981,3991,1,3993,4028,1,4038,4038,1,4096,4138,3,4141,4144,1,4146,4151,1,4153,4153,2,4154,4154,1,4157,4158,1,4159,4159,3,4176,4181,3,4184,4185,1,4186,4189,3,4190,4192,1,4193,4193,3,4197,4198,3,4206,4208,3,4209,4212,1,4213,4225,3,4226,4226,1,4229,4230,1,4237,4237,1,4238,4238,3,4253,4253,1,4957,4959,1,5906,5909,1,5938,5940,1,5970,5971,1,6002,6003,1,6016,6067,3,6068,6069,1,6071,6077,1,6086,6086,1,6089,6097,1,6098,6098,2,6099,6099,1,6109,6109,1,6155,6157,1,6159,6159,1,6277,6278,1,6313,6313,1,6432,6434,1,6439,6440,1,6450,6450,1,6457,6459,1,6679,6680,1,6683,6683,1,6688,6740,3,6742,6742,1,6744,6750,1,6752,6752,2,6754,6754,1,6757,6764,1,6771,6780,1,6783,6783,1,6832,6877,1,6880,6891,1,6912,6915,1,6923,6924,3,6931,6963,3,6964,6973,1,6978,6979,1,6980,6980,2,6981,6988,3,7019,7027,1,7040,7041,1,7043,7072,3,7074,7077,1,7080,7082,1,7083,7083,2,7084,7085,1,7086,7087,3,7099,7101,3,7142,7142,1,7144,7145,1,7149,7149,1,7151,7155,1,7212,7219,1,7222,7223,1,7376,7378,1,7380,7392,1,7394,7400,1,7405,7405,1,7412,7412,1,7416,7417,1,7616,7679,1,8205,8205,1,8400,8432,1,11503,11505,1,11647,11647,1,11744,11775,1,12330,12335,1,12441,12442,1,42607,42610,1,42612,42621,1,42654,42655,1,42736,42737,1,43010,43010,1,43014,43014,1,43019,43019,1,43045,43046,1,43052,43052,1,43204,43205,1,43232,43249,1,43263,43263,1,43302,43309,1,43335,43345,1,43347,43347,1,43392,43394,1,43401,43403,3,43407,43442,3,43443,43443,1,43446,43449,1,43452,43453,1,43456,43456,2,43488,43492,3,43493,43493,1,43495,43503,3,43514,43518,3,43561,43566,1,43569,43570,1,43573,43574,1,43587,43587,1,43596,43596,1,43616,43631,3,43633,43635,3,43642,43642,3,43644,43644,1,43646,43647,3,43696,43696,1,43698,43700,1,43703,43704,1,43710,43711,1,43713,43713,1,43744,43754,3,43756,43757,1,43766,43766,2,43968,43994,3,44005,44005,1,44008,44008,1,44013,44013,1,64286,64286,1,65024,65039,1,65056,65071,1,65438,65439,1,66045,66045,1,66272,66272,1,66422,66426,1,68096,68096,3,68097,68099,1,68101,68102,1,68108,68111,1,68112,68115,3,68117,68119,3,68121,68149,3,68152,68154,1,68159,68159,2,68325,68326,1,68900,68903,1,68969,68973,1,69291,69292,1,69370,69375,1,69446,69456,1,69506,69509,1,69633,69633,1,69688,69702,1,69744,69744,1,69747,69748,1,69759,69761,1,69811,69814,1,69817,69818,1,69826,69826,1,69888,69890,1,69891,69926,3,69927,69931,1,69933,69938,1,69939,69939,2,69940,69940,1,69956,69956,3,69959,69959,3,70003,70003,1,70016,70017,1,70070,70078,1,70080,70080,1,70089,70092,1,70095,70095,1,70191,70193,1,70196,70199,1,70206,70206,1,70209,70209,1,70367,70367,1,70371,70378,1,70400,70401,1,70459,70460,1,70462,70462,1,70464,70464,1,70477,70477,1,70487,70487,1,70502,70508,1,70512,70516,1,70528,70537,3,70539,70539,3,70542,70542,3,70544,70581,3,70584,70584,1,70587,70592,1,70594,70594,1,70597,70597,1,70599,70601,1,70606,70607,1,70608,70608,2,70610,70610,1,70625,70626,1,70712,70719,1,70722,70724,1,70726,70726,1,70750,70750,1,70832,70832,1,70835,70840,1,70842,70842,1,70845,70845,1,70847,70848,1,70850,70851,1,71087,71087,1,71090,71093,1,71100,71101,1,71103,71104,1,71132,71133,1,71219,71226,1,71229,71229,1,71231,71232,1,71339,71339,1,71341,71341,1,71344,71351,1,71453,71453,1,71455,71455,1,71458,71461,1,71463,71467,1,71727,71735,1,71737,71738,1,71936,71942,3,71945,71945,3,71948,71955,3,71957,71958,3,71960,71983,3,71984,71984,1,71995,71997,1,71998,71998,2,72003,72003,1,72148,72151,1,72154,72155,1,72160,72160,1,72192,72192,3,72193,72202,1,72203,72242,3,72243,72248,1,72251,72254,1,72263,72263,2,72272,72272,3,72273,72278,1,72281,72283,1,72284,72323,3,72330,72342,1,72344,72344,1,72345,72345,2,72544,72544,1,72546,72548,1,72550,72550,1,72752,72758,1,72760,72765,1,72767,72767,1,72850,72871,1,72874,72880,1,72882,72883,1,72885,72886,1,73009,73014,1,73018,73018,1,73020,73021,1,73023,73029,1,73031,73031,1,73104,73105,1,73109,73109,1,73111,73111,1,73459,73460,1,73472,73473,1,73476,73488,3,73490,73523,3,73526,73530,1,73536,73537,1,73538,73538,2,73562,73562,1,78912,78912,1,78919,78933,1,90398,90409,1,90413,90415,1,92912,92916,1,92976,92982,1,94031,94031,1,94095,94098,1,94180,94180,1,94192,94193,1,113821,113822,1,118528,118573,1,118576,118598,1,119141,119145,1,119149,119154,1,119163,119170,1,119173,119179,1,119210,119213,1,119362,119364,1,121344,121398,1,121403,121452,1,121461,121461,1,121476,121476,1,121499,121503,1,121505,121519,1,122880,122886,1,122888,122904,1,122907,122913,1,122915,122916,1,122918,122922,1,123023,123023,1,123184,123190,1,123566,123566,1,123628,123631,1,124140,124143,1,124398,124399,1,124643,124643,1,124646,124646,1,124654,124655,1,124661,124661,1,125136,125142,1,125252,125258,1,127995,127999,1,917536,917631,1,917760,917999,1]};
+    const lookup=(rows,cp)=>{let lo=0,hi=rows.length/3-1;while(lo<=hi){const mid=(lo+hi)>>1,i=mid*3;if(cp<rows[i])hi=mid-1;else if(cp>rows[i+1])lo=mid+1;else return rows[i+2];}return 0;};
+    let segment='',index=0,offset=0,previous=0,regional=0,emoji=0,indic=0;
+    for(const c of value){const cp=c.codePointAt(0),g=cp>=0xac00&&cp<=0xd7a3?((cp-0xac00)%28===0?12:13):lookup(data.gcb,cp),ep=lookup(data.ep,cp),incb=lookup(data.incb,cp);
+      let join=false;
+      if(segment){
+        if(previous===1&&g===2)join=true;
+        else if([1,2,3].includes(previous)||[1,2,3].includes(g))join=false;
+        else if(previous===9&&[9,10,12,13].includes(g))join=true;
+        else if([10,12].includes(previous)&&[10,11].includes(g))join=true;
+        else if([11,13].includes(previous)&&g===11)join=true;
+        else if([4,5,8].includes(g)||previous===7)join=true;
+        else if(incb===3&&indic===2)join=true;
+        else if(ep&&emoji===2)join=true;
+        else if(previous===6&&g===6&&regional%2===1)join=true;
+      }
+      if(!join&&segment){yield {segment,index};segment='';}
+      if(!segment)index=offset;
+      segment+=c;offset+=c.length;
+      regional=g===6?regional+1:0;
+      emoji=ep?1:g===4&&emoji===1?1:g===5&&emoji===1?2:0;
+      indic=incb===3?1:incb===2&&indic?2:incb===1?indic:0;
+      previous=g;
+    }
+    if(segment)yield {segment,index};
+  }
+  // END GENERATED GRAPHEME FALLBACK
+  const boundaries=new Set([text.length]);
+  for(const g of clusters(text))boundaries.add(g.index);
+  const raw = [];
+  const push = (value, start, protectedWord = false) => {
+    if (value.trim()) raw.push({text:value, start, end:start+value.length, protectedWord});
+  };
+  const ordinary = (value, offset) => {
+    if (segmenter) {
+      for (const part of segmenter.segment(value)) {
+        if (part.isWordLike) push(part.segment, offset+part.index);
+        else if (graphemes) for (const g of graphemes.segment(part.segment)) push(g.segment, offset+part.index+g.index);
+        else push(part.segment, offset+part.index);
+      }
+    } else {
+      for (const match of value.matchAll(/[A-Za-z]+|[\p{L}\p{M}]+|[^\s]/gu)) push(match[0],offset+match.index);
+    }
+  };
+  // Preserve decimals, dates, units, URLs, email addresses and English contractions.
+  const protectedPattern = /https?:\/\/[^\s「」『』（）〈〉《》【】、。！？]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?:Mr|Mrs|Ms|Dr|Prof|e\.g|i\.e)\.|[A-Za-z]+(?:['’\-][A-Za-z]+)+|[+−-]?[0-9０-９]+(?:[,，.．:/／-][0-9０-９]+)*(?:\s?(?:km|cm|mm|kg|mg|GHz|MHz|Hz|GB|MB|mL|ml|ms|℃|°C|%|％|円|万円|億円|年|月|日|時|分|秒|人|個|本|歳|回|倍|m|g|L))?/gu;
+  let end = 0;
+  for (const match of text.matchAll(protectedPattern)) {
+    ordinary(text.slice(end,match.index),end);
+    // A full stop outside a URL belongs to the preceding word, not to the URL.
+    let value = match[0];
+    if (/^https?:/.test(value)) value=value.replace(/[.,;:!?]+$/u,'');
+    push(value,match.index,true);end=match.index+value.length;
+  }
+  ordinary(text.slice(end),end);
+  // A regex may recognize the '1' inside 1️⃣. Rejoin such partial tokens before
+  // punctuation attachment and optimization; offsets always refer to the source.
+  const tokens=[];
+  for(const token of raw){const previous=tokens[tokens.length-1];
+    if(previous&&!boundaries.has(token.start)){previous.end=token.end;previous.text=text.slice(previous.start,previous.end);previous.protectedWord ||= token.protectedWord;}
+    else tokens.push(token);
+  }
+  const open = /^[「『（(［\[｛{〈《【〔“‘]$/u;
+  const close = /^[」』）)］\]｝}〉》】〕”’、。，．,.！？!?：:；;…ー〜～]$/u;
+  const quoteState = new Set();
+  for (const token of tokens) {
+    token.open=open.test(token.text);token.close=close.test(token.text);
+    if (/^["']$/.test(token.text)) {
+      token.open=!quoteState.has(token.text);token.close=!token.open;
+      token.open?quoteState.add(token.text):quoteState.delete(token.text);
+    }
+  }
+  // Hard constraints: an opening bracket goes with what follows; punctuation and
+  // closing brackets go with what precedes. Never cut a grapheme/protected word.
+  let atoms=[];
+  for (const token of tokens) {
+    const previous=atoms[atoms.length-1];
+    // ICU sometimes returns 読 / んで / い / ます or 食 / べ / ま / した.
+    // Keep a Japanese stem with its adjacent kana continuation, without crossing
+    // spaces, punctuation, brackets, or the next kanji/katakana stem.
+    const kanaContinuation=previous && previous.end===token.start &&
+      /[\p{Script=Han}\p{Script=Katakana}]/u.test(previous.text) &&
+      /[\p{L}\p{M}]$/u.test(previous.text) && /^[\p{Script=Hiragana}\p{M}]+$/u.test(token.text) &&
+      previous.text.length+token.text.length<=36;
+    if (previous && (previous.endsOpen || token.close || kanaContinuation)) {
+      previous.end=token.end;previous.text=text.slice(previous.start,previous.end);previous.endsOpen=token.open;
+    } else atoms.push({...token,startsOpen:token.open,endsOpen:token.open});
+  }
+  // Very long protected words/URLs need a readable escape hatch. Keep ordinary
+  // tokens intact; split exceptional ones only at confirmed cluster boundaries.
+  const bounded=[];
+  for(const atom of atoms){
+    if(atom.text.length<=32){bounded.push(atom);continue;}
+    const parts=Array.from(clusters(atom.text));
+    for(let i=0;i<parts.length;){let j=Math.min(parts.length,i+32);
+      while(j>i+1&&open.test(parts[j-1].segment))j--;
+      while(j<parts.length&&j<i+40&&close.test(parts[j].segment))j++;
+      const start=atom.start+parts[i].index,end=atom.start+(parts[j]?.index??atom.text.length);
+      bounded.push({...atom,start,end,text:text.slice(start,end),startsOpen:open.test(parts[i].segment),endsOpen:open.test(parts[j-1].segment)});i=j;
+    }
+  }
+  atoms=bounded;
+  const particles=new Set('は が を に へ と で も の や か ね よ ぞ さ だけ まで から より など って という として について です ます でした ました ない なかった ません たい た て だ れる られる いる ある しまう'.split(' '));
+  const isParticle = a => a && particles.has(a.text.replace(/[、。，．,.！？!?」』）)]+$/u,''));
+  const lengths=atoms.map(a=>Array.from(a.text.replace(/\s/gu,'')).length);
+  const prefix=[0];for(const len of lengths)prefix.push(prefix[prefix.length-1]+len);
+  const hard=[0];
+  for(let i=1;i<atoms.length;i++) {
+    const left=atoms[i-1],right=atoms[i],gap=text.slice(left.end,right.start);
+    if (/\n/u.test(gap) || /[。！？!?][」』）)\]”’"']*$/u.test(left.text) ||
+        (!left.protectedWord && /\.[”"']*$/u.test(left.text)) || right.startsOpen) hard.push(i);
+  }
+  hard.push(atoms.length);
+  const plans={};
+  for(const mode of ['4','6','10','word']) {
+    const target=mode==='word'?4:Number(mode), result=[];
+    for(let block=1;block<hard.length;block++) {
+      const lo=hard[block-1],hi=hard[block],n=hi-lo;
+      if(!n)continue;
+      const cost=new Float64Array(n+1);cost.fill(Infinity);cost[0]=0;
+      const prev=new Int32Array(n+1);
+      for(let j=1;j<=n;j++) {
+        for(let i=j-1;i>=Math.max(0,j-24);i--) {
+          const length=prefix[lo+j]-prefix[lo+i];
+          if(j-i>1&&length>Math.max(60,target*4))break;
+          let score=(length-target)**2/target+2;
+          if(mode==='word')score+=(j-i-1)*9;
+          if(j<n && isParticle(atoms[lo+j]))score+=28;
+          if(/^[\p{P}\p{S}\s]+$/u.test(text.slice(atoms[lo+i].start,atoms[lo+j-1].end)))score+=60;
+          if(j<n && /[、，,;；:：]$/u.test(atoms[lo+j-1].text))score-=3;
+          // Prefer a clause ending at a comma instead of bridging that pause.
+          for(let k=i;k<j-1;k++)if(/[、，,;；:：]$/u.test(atoms[lo+k].text))score+=9;
+          if(cost[i]+score<cost[j]){cost[j]=cost[i]+score;prev[j]=i;}
+        }
+      }
+      const bounds=[];for(let j=n;j>0;j=prev[j])bounds.push([lo+prev[j],lo+j]);
+      for(const [a,b] of bounds.reverse()) {
+        const start=atoms[a].start,end=atoms[b-1].end,chunk=text.slice(start,end);
+        result.push({text:chunk,start,end,chars:Array.from(chunk.replace(/\s/gu,'')).length,
+          pause:/[。！？!?\n]/u.test(chunk)||/\n/u.test(text.slice(end,atoms[b]?.start??text.length))?1.7:/[、，,;；:：]/u.test(chunk)?1.3:1});
+      }
+    }
+    plans[mode]=result;
+  }
+  return {plans,tokenCount:atoms.length};
+}
+
+</script>
+<script>
+
+(()=>{'use strict';
+const $=id=>document.getElementById(id), key='rsvp-atelier-v1';
+const sample='文章を読むとき、私たちの視線は、行から行へと動いています。\n\nこの小さな読書室では、ことばがひとつずつ、画面の中央に現れます。目を動かすかわりに、流れてくる文章のリズムに耳を澄ませるように読んでみましょう。\n\nはじめは、ゆっくりでかまいません。読みやすい速度を見つけたら、少しずつ速くしてみてください。立ち止まりたいときは、いつでも停止できます。\n\n「本文入力」から好きな文章を入れ、「デザイン・文字」でフォントや大きさを整えられます。あなたの読書を、あなたのペースで。';
+const defaults={focusMode:'normal',headerScale:100,uiScale:100,pageWidth:100,speed:600,chunk:'6',punctuation:true,follow:true,showContext:true,showHistory:true,design:'minimal',customFont:'',fontFamily:'recommended',fontSize:56,letterSpacing:4,theme:'paper',guide:true,accentWord:false};
+const textLength=value=>Array.from(value).length;
+function cleanSettings(input){const clean={...defaults};if(!input||typeof input!=='object'||Array.isArray(input))return clean;for(const [id,fallback] of Object.entries(defaults)){const value=input[id];if(typeof value!==typeof fallback)continue;if(typeof fallback==='number'&&!Number.isFinite(value))continue;clean[id]=typeof value==='string'?value.slice(0,100):value;}return clean;}
+let state={text:sample,title:'自分のペースで、読む',draft:sample,draftTitle:'自分のペースで、読む',index:0,settings:{...defaults}}, chunks=[],nodes=[],highlighted=null,preparedText=null,prepared=null,preparing=false,remainingTimes=[],timingKey='',timer=null,playing=false,ended=false,saveTimer=null;
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&typeof saved.text==='string'&&textLength(saved.text)<=200000){state={...state,text:saved.text,title:typeof saved.title==='string'?saved.title:'無題',draft:typeof saved.draft==='string'?saved.draft:saved.text,draftTitle:typeof saved.draftTitle==='string'?saved.draftTitle:'',index:Number.isInteger(saved.index)?saved.index:0,settings:cleanSettings(saved.settings)}}}catch(e){}
+state.source=null;state.draftSource=null;try{const old=JSON.parse(localStorage.getItem(key));for(const k of ['source','draftSource'])if(old?.[k]&&['wikipedia','aozora'].includes(old[k].kind)){const clean=old[k].kind==='aozora'&&old[k].localFile&&old[k].url==='https://www.aozora.gr.jp/'?{url:old[k].url}:RSVPSource.normalize(old[k].url,old[k].kind);state[k]={...old[k],url:clean.url}}}catch(e){}
+const fonts={udKyokasho:'"UD Digi Kyokasho N-R","UD デジタル 教科書体 N-R",sans-serif',udGothic:'"BIZ UDGothic","BIZ UDゴシック",sans-serif',yuMincho:'"Yu Mincho",serif',hiraginoSans:'"Hiragino Sans",sans-serif',yuGothic:'"Yu Gothic",sans-serif',meiryo:'"Meiryo",sans-serif',biz:'"BIZ UDPGothic",sans-serif',notoSans:'"Noto Sans JP",sans-serif',notoSerif:'"Noto Serif JP",serif',georgia:'Georgia,serif',helvetica:'"Helvetica Neue",sans-serif',mincho:'"Hiragino Mincho ProN","Yu Mincho",serif',gothic:'"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif',system:'-apple-system,BlinkMacSystemFont,sans-serif',mono:'Menlo,Consolas,monospace'};
+function persist(){try{localStorage.setItem(key,JSON.stringify(state));$('saveNote').textContent='このブラウザに保存済み'}catch(e){$('saveNote').textContent='自動保存できません';$('notice').textContent='ブラウザの保存領域が利用できません。本文は別途保管してください。'}}
+function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,300)}
+async function prepareText(text){
+ if(preparedText===text&&prepared)return;
+ preparing=true;pause();$('apply').disabled=true;$('exportDisplay').disabled=true;$('exportDisplaySettings').disabled=true;$('exportWithHistory').disabled=true;$('exportWithHistorySettings').disabled=true;$('chunk').disabled=true;$('apply').textContent='区切りを計算中…';$('planStatus').textContent='4種類の区切りを計算中…';
+ const started=performance.now();
+ try{
+  const result=await new Promise((resolve,reject)=>{let worker,url,timeout;try{url=URL.createObjectURL(new Blob([planRSVP.toString()+';self.onmessage=e=>{try{self.postMessage({result:planRSVP(e.data)})}catch(error){self.postMessage({error:String(error)})}}'],{type:'text/javascript'}));
+  worker=new Worker(url);const cleanup=()=>{clearTimeout(timeout);worker.terminate();URL.revokeObjectURL(url)};worker.onmessage=e=>{cleanup();e.data.error?reject(Error(e.data.error)):resolve(e.data.result)};worker.onerror=()=>{cleanup();reject(Error('Worker unavailable'))};timeout=setTimeout(()=>{cleanup();reject(Error('Calculation timeout'))},60000);worker.postMessage(text);
+  }catch(e){if(worker)worker.terminate();if(url)URL.revokeObjectURL(url);reject(e)}}).catch(async()=>{await new Promise(r=>setTimeout(r,20));return planRSVP(text)});
+  prepared=result;preparedText=text;prepared.elapsed=Math.round(performance.now()-started);
+ }finally{preparing=false;$('apply').disabled=false;$('chunk').disabled=false;$('apply').textContent='この文章を読む →'}
+}
+function split(text){return preparedText===text?prepared.plans[state.settings.chunk]:[]}
+function showPlan(){
+ $('planStatus').textContent='事前計算済み · 4種類 / '+chunks.length+'まとまり / '+(prepared?.elapsed||0)+'ms';
+ const frag=document.createDocumentFragment();chunks.slice(0,100).forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.textContent=c.text;b.dataset.chunkIndex=i;frag.append(b)});
+ if(chunks.length>100){const note=document.createElement('span');note.textContent='先頭100件を表示。全文は本文欄で確認できます。';frag.append(note)}$('planPreview').replaceChildren(frag);
+}
+let historyIndex=-1,historyFollow=true;
+function updateHistory(){if(!chunks[state.index]||historyIndex===state.index)return;historyIndex=state.index;const list=$('historyList'),previous=list.lastElementChild;previous?.removeAttribute('aria-current');const entry=document.createElement('button');entry.type='button';entry.textContent=chunks[state.index].text.trim();entry.dataset.historyIndex=state.index;entry.setAttribute('aria-current','true');entry.title=(state.index+1)+'番目へ戻る';list.append(entry);if(list.children.length>300){const height=list.firstElementChild.getBoundingClientRect().height/(state.settings.uiScale/100);list.firstElementChild.remove();if(!historyFollow)list.scrollTop=Math.max(0,list.scrollTop-height)}if(historyFollow)list.scrollTop=list.scrollHeight;}
+$('historyList').addEventListener('scroll',()=>{const el=$('historyList');historyFollow=el.scrollHeight-el.scrollTop-el.clientHeight<20});$('historyList').onclick=e=>{const b=e.target.closest('[data-history-index]');if(b)move(Number(b.dataset.historyIndex))};$('historyLatest').onclick=()=>{historyFollow=true;$('historyList').scrollTop=$('historyList').scrollHeight};
+function rebuild(){historyIndex=-1;historyFollow=true;$('historyList').replaceChildren();chunks=split(state.text);state.index=Math.max(0,Math.min(state.index,chunks.length-1));const frag=document.createDocumentFragment();nodes=[];highlighted=null;timingKey='';let end=0;chunks.forEach((c,i)=>{frag.append(document.createTextNode(state.text.slice(end,c.start)));const span=document.createElement('span');span.textContent=c.text;span.dataset.index=i;nodes.push(span);frag.append(span);end=c.end});frag.append(document.createTextNode(state.text.slice(end)));$('context').replaceChildren(frag);$('seek').max=Math.max(0,chunks.length-1);$('bookTitle').textContent=state.title||'無題';ended=false;showPlan();showSources();render();}
+function duration(i){const text=chunks[i]?.text||'';const base=(chunks[i]?.chars||0)*60000/state.settings.speed;return Math.max(8,base)*(state.settings.punctuation?(chunks[i]?.pause||1):1)}
+function render(){updateHistory();const c=chunks[state.index];$('word').textContent=c?.text.trim()||'本文を入力してください';if(highlighted!==nodes[state.index]){highlighted?.classList.remove('current');highlighted=nodes[state.index];highlighted?.classList.add('current')}$('seek').value=state.index;$('progress').textContent=chunks.length?`${state.index+1} / ${chunks.length} まとまり　·　${Math.round((state.index+1)/chunks.length*100)}%`:'0 / 0';const cacheKey=state.settings.speed+':'+state.settings.punctuation;if(timingKey!==cacheKey){remainingTimes=new Float64Array(chunks.length+1);for(let i=chunks.length-1;i>=0;i--)remainingTimes[i]=remainingTimes[i+1]+duration(i);timingKey=cacheKey}const ms=remainingTimes[state.index]||0;const secs=Math.ceil(ended?0:ms/1000);$('remaining').textContent=`残り 約${Math.floor(secs/60)}分${String(secs%60).padStart(2,'0')}秒`;$('play').textContent=playing?'Ⅱ 一時停止':ended?'↻ もう一度':'▶ 再生';$('status').textContent=playing?'読書中':ended?'最後まで読みました':chunks.length?'再生すると、ことばが流れます':'「本文入力」から文章を追加してください';for(const id of ['play','stop','restart','prev','next','seek','exportDisplay','exportDisplaySettings','exportWithHistory','exportWithHistorySettings'])$(id).disabled=preparing||!chunks.length;if(state.settings.follow&&nodes[state.index]&&!$('read').hidden){const box=$('context'),n=nodes[state.index];const br=box.getBoundingClientRect(),nr=n.getBoundingClientRect();if(nr.top<br.top+20||nr.bottom>br.bottom-20)box.scrollTop+=(nr.top-br.top)/(state.settings.uiScale/100)-box.clientHeight/2;}fitWord();}
+function fitWord(){const el=$('word');el.style.fontSize=state.settings.fontSize+'px';let size=Number(state.settings.fontSize);while((el.scrollWidth>$('stage').clientWidth||el.scrollHeight>$('stage').clientHeight*0.85)&&size>18){size-=2;el.style.fontSize=size+'px'}alignRSVPWord(el)}
+function pause(){clearTimeout(timer);timer=null;playing=false;render();persist()}
+function schedule(){clearTimeout(timer);timer=setTimeout(()=>{if(!playing)return;if(state.index>=chunks.length-1){ended=true;pause();return}state.index++;render();saveSoon();schedule()},duration(state.index))}
+function play(){if(preparing||!chunks.length)return;if(playing){pause();return}if(ended){state.index=0;ended=false}playing=true;render();schedule()}
+function move(index){if(preparing)return;pause();ended=false;state.index=Math.max(0,Math.min(chunks.length-1,index));render();persist()}
+function tab(name){pause();document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===name;b.setAttribute('aria-selected',active);b.tabIndex=active?0:-1;$(b.dataset.tab).hidden=!active});if(name==='read')render()}
+document.querySelectorAll('[data-tab]').forEach(b=>{b.onclick=()=>tab(b.dataset.tab);b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=[...document.querySelectorAll('[data-tab]')];let i=tabs.indexOf(b);i=e.key==='Home'?0:e.key==='End'?2:(i+(e.key==='ArrowRight'?1:2))%3;tab(tabs[i].dataset.tab);tabs[i].focus()}});
+const fontChecks=new Map();let fontCheckId=0;let autoFont='hiraginoSans';
+const fontReasons={udKyokasho:'教科書体の推奨。手書きに沿った字形で読みたいときに。',udGothic:'ゴシック体の推奨。文字の見分けやすさと、そろった文字幅を重視するときに。',biz:'ゴシック体の推奨。文字の見分けやすさと、自然な文字幅を重視するときに。'};
+async function canUseFont(id){if(fontChecks.has(id))return fontChecks.get(id);const family=fonts[id]?.split(',')[0].replace(/^"|"$/g,'');if(!family)return false;let available=false;try{const face=new FontFace('rsvp-check-'+id,'local('+JSON.stringify(family)+')');await face.load();available=true}catch(e){}fontChecks.set(id,available);return available}
+async function refreshFontAvailability(){const ticket=++fontCheckId;const id=state.settings.fontFamily;$('fontAvailability').textContent='端末で利用できる書体を確認中…';
+ const priorities=['udKyokasho','udGothic','biz','hiraginoSans'];const usable=await Promise.all(priorities.map(canUseFont));autoFont=priorities.find((x,i)=>usable[i])||'system';
+ if(ticket!==fontCheckId)return;
+ fonts.recommended=fonts[autoFont];const chosen=id==='recommended'?autoFont:id;
+ const available=chosen==='system'?true:chosen==='custom'?null:await canUseFont(chosen);if(ticket!==fontCheckId)return;
+ const name=$('fontFamily').querySelector('option[value="'+chosen+'"]')?.textContent.replace(/^★[^：]+：/,'')||'システム標準';
+ $('fontAdvice').textContent=id==='recommended'?(fontReasons[autoFont]||'推奨UD書体を確認できなかったため、端末の標準的な書体を候補に選びます。'):fontReasons[id]||'好みに合わせて比較する書体です。まずは推奨欄の教科書体・UDゴシックをお試しください。';
+ $('fontAvailability').textContent=available===null?'直接指定した書体の利用可否は、この欄では確認していません。':available?'利用を確認：'+name:'この書体の利用を確認できません。現在は代替フォントで表示される場合があります。';
+ applySettings();
+}
+function updateHeaderHeight(){document.documentElement.style.setProperty('--header-height',document.querySelector('header').getBoundingClientRect().height+'px')}
+function applySettings(){const s=state.settings;document.documentElement.style.setProperty('--header-scale',s.headerScale/100);$('headerScaleValue').textContent=s.headerScale+'%';document.documentElement.style.setProperty('--ui-scale',s.uiScale/100);$('uiScaleValue').textContent=s.uiScale+'%';document.documentElement.style.setProperty('--page-width',s.pageWidth+'%');$('pageWidthValue').textContent=s.pageWidth+'%';document.documentElement.style.setProperty('--reader-font',s.fontFamily==='custom'&&s.customFont.trim()?JSON.stringify(s.customFont.trim())+',sans-serif':fonts[s.fontFamily]||fonts.mincho);document.documentElement.style.setProperty('--size',s.fontSize+'px');document.documentElement.style.setProperty('--spacing',s.letterSpacing/100+'em');document.body.dataset.theme=s.theme;document.body.dataset.design=s.design;(()=>{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--paper').trim()||'#f4f2ec'})();$('customFontField').hidden=s.fontFamily!=='custom';$('stage').classList.toggle('guide',s.guide);$('word').classList.toggle('focus',s.accentWord);$('fontPreview').style.color=s.accentWord?'var(--accent)':'var(--ink)';applyFocusMode();$('sizeValue').textContent=s.fontSize+'px';$('spacingValue').textContent=(s.letterSpacing/100).toFixed(2)+'em';$('speed').value=s.speed;$('speedNumber').value=s.speed;document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.speed)===s.speed));updateHeaderHeight();fitWord()}
+for(const id of Object.keys(defaults)){const el=$(id);if(el.type==='checkbox')el.checked=!!state.settings[id];else el.value=state.settings[id];if(el.type==='range')state.settings[id]=Number(el.value);else if(el.tagName==='SELECT'&&!el.value){el.value=defaults[id];state.settings[id]=defaults[id]}el.addEventListener('input',()=>{const oldStart=chunks[state.index]?.start||0;state.settings[id]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(id==='focusMode'&&$('read').hidden)tab('read');if(id==='fontFamily')refreshFontAvailability();if(id==='chunk'){pause();rebuild();state.index=Math.max(0,chunks.findIndex(c=>c.end>oldStart))}applySettings();render();if(id==='focusMode')$('stage').focus({preventScroll:true});if(playing)schedule();saveSoon()})}
+function setSpeed(value){state.settings.speed=Math.max(100,Math.min(12000,Number(value)||600));applySettings();render();if(playing)schedule();saveSoon()}
+async function exportDisplay(includeHistory=false){
+ if(preparing||!chunks.length)return;pause();await refreshFontAvailability();
+ const colors=getComputedStyle(document.body),root=getComputedStyle(document.documentElement);
+ const snapshot={includeHistory,history:includeHistory?[...$('historyList').children].map(b=>Number(b.dataset.historyIndex)):[],pageWidth:state.settings.pageWidth,source:state.source,title:state.title||'無題',index:state.index,speed:state.settings.speed,punctuation:state.settings.punctuation,
+ chunks:chunks.map(c=>({text:c.text,chars:c.chars,pause:c.pause})),
+ background:colors.getPropertyValue('--paper').trim(),foreground:colors.getPropertyValue(state.settings.accentWord?'--accent':'--ink').trim(),accent:colors.getPropertyValue('--accent').trim(),
+ font:root.getPropertyValue('--reader-font').trim(),fontSize:state.settings.fontSize*state.settings.uiScale/100,letterSpacing:state.settings.letterSpacing/100,guide:state.settings.guide};
+ const blob=new Blob([makeRSVPDisplayHTML(snapshot)],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=(snapshot.title.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,70)||'RSVP')+(includeHistory?'-表示と履歴.html':'-表示.html');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ $('exportStatus').textContent='表示用HTMLを書き出しました。クリックまたはSpaceで再生できます。';
+}
+$('exportDisplay').onclick=()=>exportDisplay(false);$('exportWithHistory').onclick=()=>exportDisplay(true);$('exportDisplaySettings').onclick=()=>exportDisplay(false);$('exportWithHistorySettings').onclick=()=>exportDisplay(true);
+$('planPreview').onclick=e=>{const b=e.target.closest('[data-chunk-index]');if(b)move(Number(b.dataset.chunkIndex))};
+$('resetScale').onclick=()=>{state.settings.uiScale=100;$('uiScale').value=100;applySettings();saveSoon()};
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>setSpeed(b.dataset.speed));
+$('speedNumber').onchange=e=>setSpeed(e.target.value);$('play').onclick=play;$('stop').onclick=pause;$('restart').onclick=()=>move(0);$('prev').onclick=()=>move(state.index-1);$('next').onclick=()=>move(state.index+1);$('seek').oninput=e=>move(Number(e.target.value));$('context').onclick=e=>{const n=e.target.closest('[data-index]');if(n)move(Number(n.dataset.index))};
+let pendingSource=null,sourceController=null,sourceTimeout=null;
+function showSources(){for(const [id,source] of [['draftSourceInfo',state.draftSource],['readingSourceInfo',state.source]]){const el=$(id);el.replaceChildren();if(id==='draftSourceInfo')el.hidden=!source||!$('sourceStatus').textContent.includes('反映');if(!source)return;el.append(document.createTextNode((source.kind==='wikipedia'?'Wikipedia':'青空文庫')+' · '));const a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener';a.textContent=source.title||'出典';el.append(a);el.append(document.createTextNode(source.modified?'（取り込み後に編集）':''));if(id==='draftSourceInfo')el.append(document.createTextNode(' — '+(source.notice||'')))}}
+function presentSource(result){$('draftSourceInfo').hidden=true;if(!result.text?.trim())throw Error('読み込める本文がありません。');if(textLength(result.text)>200000)throw Error('本文が20万文字を超えています。必要な章をコピーして本文欄に貼り付けてください。');pendingSource=result;$('sourcePreviewTitle').textContent=result.title+' · '+Array.from(result.text).length.toLocaleString()+'文字';$('sourcePreviewText').value=result.text;$('sourcePreview').hidden=false;$('sourceStatus').textContent='取得しました。内容を確認して「この本文を入力欄へ」を押してください。'}
+function sourceBusy(busy){$('fetchSource').disabled=busy;$('loadSourceHTML').disabled=busy;$('sourceKind').disabled=busy;$('sourceURL').disabled=busy;$('cancelSource').hidden=!busy}
+$('sourceKind').onchange=()=>{const aozora=$('sourceKind').value==='aozora';$('sourceURL').placeholder=aozora?'https://www.aozora.gr.jp/cards/…':'https://ja.wikipedia.org/wiki/…';$('sourceHelp').textContent=aozora?'青空文庫は、保存済みのXHTML本文HTMLを「保存済み青空文庫HTMLを開く」から読み込むのがおすすめです。iPhoneではMac用の取得補助は使えません。':'Wikipediaの記事URLを入力してください。取得後に本文を確認できます。'};
+$('fetchSource').onclick=async()=>{if(sourceController)return;pendingSource=null;$('draftSourceInfo').hidden=true;$('sourcePreview').hidden=true;const controller=new AbortController();sourceController=controller;sourceBusy(true);$('sourceStatus').textContent='本文を取得中…';let timedOut=false;sourceTimeout=setTimeout(()=>{timedOut=true;controller.abort()},45000);try{presentSource(await RSVPSource.load($('sourceURL').value,$('sourceKind').value,controller.signal))}catch(e){$('sourceStatus').textContent=e.name==='AbortError'?(timedOut?'取得がタイムアウトしました。再度お試しください。':'取得を中止しました。'):(e instanceof TypeError?'通信できませんでした。接続を確認するか、保存済みHTMLを読み込んでください。':e.message)}finally{clearTimeout(sourceTimeout);sourceController=null;sourceBusy(false)}};
+$('sourceURL').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('fetchSource').click()}};$('cancelSource').onclick=()=>sourceController?.abort();
+$('useSource').onclick=()=>{if(!pendingSource)return;$('textInput').value=pendingSource.text;$('titleInput').value=pendingSource.title;state.draftSource=null;draftChanged();state.draftSource=pendingSource.source;showSources();saveSoon();$('sourceStatus').textContent='入力欄に反映しました。「この文章を読む」で区切りを計算します。';showSources();$('sourcePreview').hidden=true;pendingSource=null;};
+$('loadSourceHTML').onclick=()=>$('sourceHTMLFile').click();$('sourceHTMLFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;pendingSource=null;$('sourcePreview').hidden=true;try{if(file.size>8000000)throw Error('8MB以内のHTMLファイルを選んでください。');const html=RSVPSource.decodeFile(await file.arrayBuffer());let url='https://www.aozora.gr.jp/';try{url=RSVPSource.normalize($('sourceURL').value,'aozora').url}catch(e){}const result=RSVPSource.aozora(html,url);if(result.next)throw Error('図書カードではなく、作品のXHTML本文を保存して選んでください。');if(url==='https://www.aozora.gr.jp/'){result.source.url=url;result.source.localFile=file.name;result.source.notice+=' 保存ファイル：'+file.name;}presentSource(result)}catch(err){$('sourceStatus').textContent=err.message}e.target.value=''};
+$('textInput').value=state.draft;$('titleInput').value=state.draftTitle;function draftChanged(){if(state.draftSource)state.draftSource.modified=true;state.draft=$('textInput').value;state.draftTitle=$('titleInput').value;$('inputCount').textContent=Array.from(state.draft).length.toLocaleString()+'文字';$('notice').textContent='';showSources();saveSoon()};$('textInput').oninput=draftChanged;$('titleInput').oninput=draftChanged;
+$('apply').onclick=async()=>{const value=$('textInput').value;if(!value.trim()){$('notice').textContent='読みたい文章を入力してください。';$('textInput').focus();return}if(textLength(value)>200000){$('notice').textContent='本文は20万文字以内で入力してください。';return}pause();const title=$('titleInput').value.trim()||'無題';try{await prepareText(value);state.text=value;state.title=title;state.source=state.draftSource?{...state.draftSource}:null;state.index=0;rebuild();persist();tab('read')}catch(e){$('notice').textContent='区切りの計算に失敗しました。本文を短くして再度お試しください。';render()}};
+$('loadFile').onclick=()=>$('fileInput').click();$('fileInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1000000)throw Error('1MB以内のテキストファイルを選んでください。');const value=await file.text();if(value.includes('\u0000')||value.includes('\ufffd'))throw Error('UTF-8形式のテキストファイルを選んでください。');if(textLength(value)>200000)throw Error('本文は20万文字以内にしてください。');state.draftSource=null;$('textInput').value=value;$('titleInput').value=file.name.replace(/\.txt$/i,'');draftChanged();$('notice').textContent='読み込みました。「この文章を読む」で反映します。'}catch(err){$('notice').textContent=err.message}e.target.value=''};
+const focusModes=['normal','controls','text','history','display'];
+function applyFocusMode(){const mode=state.settings.focusMode||'normal';document.body.dataset.focus=mode;document.body.classList.toggle('concentrate',mode!=='normal');const history=mode==='history'||((mode==='normal'||mode==='controls')&&state.settings.showHistory);const context=mode==='text'||(mode==='normal'&&state.settings.showContext);$('contextCard').hidden=!context;$('readingHistory').hidden=!history;$('readerWorkspace').classList.toggle('without-history',!history);if(history&&historyFollow)$('historyList').scrollTop=$('historyList').scrollHeight;}
+function cycleFocusMode(){if($('read').hidden)tab('read');state.settings.focusMode=focusModes[(focusModes.indexOf(state.settings.focusMode)+1)%focusModes.length];$('focusMode').value=state.settings.focusMode;applyFocusMode();fitWord();$('stage').focus({preventScroll:true});saveSoon()}
+$('concentrate').onclick=cycleFocusMode;$('stage').onclick=play;$('stage').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();play()}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.repeat&&!e.isComposing){if($('read').hidden&&!document.body.classList.contains('concentrate'))return;e.preventDefault();cycleFocusMode();return}if(e.target.closest('input,textarea,select,button')||e.ctrlKey||e.metaKey||e.altKey||$('read').hidden)return;if(e.code==='Space'){e.preventDefault();play()}else if(e.key==='ArrowLeft'){e.preventDefault();move(state.index-1)}else if(e.key==='ArrowRight'){e.preventDefault();move(state.index+1)}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();setSpeed(state.settings.speed+(e.key==='ArrowUp'?50:-50))}});
+
+// iPhone: swipe left/right on RSVP stage for next/prev
+(function(){
+  const stage=$('stage');let sx=0,sy=0,tracking=false;
+  stage.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;tracking=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+  stage.addEventListener('touchend',e=>{if(!tracking)return;tracking=false;const t=e.changedTouches[0];const dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)<48||Math.abs(dx)<Math.abs(dy)*1.2)return;e.preventDefault();if(dx<0)move(state.index+1);else move(state.index-1)},{passive:false});
+  stage.addEventListener('touchcancel',()=>{tracking=false});
+})();
+
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause()});window.addEventListener('pagehide',persist);window.addEventListener('resize',()=>{updateHeaderHeight();fitWord()});const restoredSource=state.draftSource?{...state.draftSource}:null;draftChanged();state.draftSource=restoredSource;if(restoredSource)$('sourceStatus').textContent='入力欄に反映済みです。';showSources();applySettings();prepareText(state.text).then(()=>{rebuild();refreshFontAvailability()}).catch(()=>{$('planStatus').textContent='区切りを計算できませんでした。本文入力から再度読み込んでください。';render()});
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "速読のアトリエ",
+  "short_name": "速読のアトリエ",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#f4f2ec",
+  "theme_color": "#f4f2ec",
+  "icons": [
+    {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}
+  ]
+}
